@@ -14,7 +14,25 @@
   if (!mount) return;
 
   const TOP_N = 3;
+  // The band promises today's news. If the newest digest is older than
+  // this, the feed has stalled, so the whole band hides instead of
+  // presenting old news as current. Four days covers a quiet weekend.
+  const MAX_AGE_DAYS = 4;
   let latest = null; // cache the fetched digest across re-renders
+
+  function isStale(day) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((day && day.date) || "");
+    if (!m) return true;
+    const published = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return (today - published) / 86400000 > MAX_AGE_DAYS;
+  }
+
+  function hideBand() {
+    const band = mount.closest(".ki-news-band");
+    if (band) band.style.display = "none";
+  }
 
   const t = KINews.t;
   const esc = KINews.esc;
@@ -116,7 +134,12 @@
   async function load() {
     skeleton();
     try {
-      latest = await KINews.getLatest();
+      const day = await KINews.getLatest();
+      if (isStale(day)) {
+        hideBand();
+        return;
+      }
+      latest = day;
       render();
     } catch (e) {
       errorState();
