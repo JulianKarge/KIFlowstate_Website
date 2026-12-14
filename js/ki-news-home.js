@@ -15,8 +15,8 @@
 
   const TOP_N = 3;
   // The band promises today's news. If the newest digest is older than
-  // this, the feed has stalled, so the whole band hides instead of
-  // presenting old news as current. Four days covers a quiet weekend.
+  // this, or the feed cannot be read at all, the whole band hides instead
+  // of presenting old news as current. Four days covers a quiet weekend.
   const MAX_AGE_DAYS = 4;
   let latest = null; // cache the fetched digest across re-renders
 
@@ -58,22 +58,6 @@
       "<span>" +
       esc(t("kinews_loading", "Loading news…")) +
       "</span></div>";
-  }
-
-  function errorState() {
-    mount.innerHTML =
-      '<div class="ki-home-error">' +
-      '<i class="fas fa-cloud-arrow-down" aria-hidden="true"></i>' +
-      "<h3>" +
-      esc(t("kinews_error_title", "News not reachable")) +
-      "</h3>" +
-      "<p>" +
-      esc(t("kinews_error_text", "The feed is currently unavailable.")) +
-      "</p>" +
-      '<a class="ki-home-error-link" href="ki-news.html">' +
-      esc(t("kinews_error_link", "Go to the news archive")) +
-      " <i class=\"fas fa-arrow-right\" aria-hidden=\"true\"></i></a>" +
-      "</div>";
   }
 
   function render() {
@@ -142,7 +126,9 @@
       latest = day;
       render();
     } catch (e) {
-      errorState();
+      // Feed unreachable or broken: no error box on the homepage, the
+      // band simply stays away until the feed is back.
+      hideBand();
     }
   }
 
