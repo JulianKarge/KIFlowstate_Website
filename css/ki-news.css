@@ -1,0 +1,1809 @@
+/* ============================================================
+   KI-NEWS — news page (ki-news.html) and homepage band (index.html)
+   ------------------------------------------------------------
+   Rendered by js/ki-news-page.js and js/ki-news-home.js from the
+   DailyNews feed. Brand colours only: blues, ink, white. The one
+   glossy object is the ball (js/ki-news.js draws it as SVG).
+
+   Contents
+     1  Tokens
+     2  The ball
+     3  Pictures and the built-in placeholder
+     4  Page frame, states
+     5  Issue: masthead, cover, the ball's corner
+     6  Stories
+     7  Pager
+     8  Archive: months, topic filter, calendar
+     9  Homepage band
+    10  Reduced motion
+   ============================================================ */
+
+/* ── 1  Tokens ─────────────────────────────────────────────── */
+.ki-page,
+.ki-news-band {
+  --ki-blue: #3369f2;
+  --ki-blue-dark: #254ebf;
+  --ki-sky-1: #6f9bff;
+  --ki-sky-2: #8fb0ff;
+  --ki-sky-3: #a9c4ff;
+  --ki-sky-4: #e4ecff;
+  --ki-surface: #f4f7ff;
+  --ki-ink: #0e1a33;
+  --ki-muted: #5a6478;
+  --ki-line: #d9e1f2;
+  --ki-card: #ffffff;
+  --ki-accent-text: #254ebf; /* small blue text: AA on white */
+  --ki-on-blue: #ffffff;
+  --ki-water-back: rgb(143 176 255 / 0.55);
+  --ki-water-front: rgb(214 226 255 / 0.9);
+  --ki-shadow: 0 1px 2px rgb(14 26 51 / 0.04), 0 14px 36px rgb(37 78 191 / 0.09);
+  --ki-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ki-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+
+[data-theme="dark"] .ki-page,
+[data-theme="dark"] .ki-news-band {
+  --ki-sky-4: #1b2a55;
+  --ki-surface: #101a35;
+  --ki-ink: #e6ebf5;
+  --ki-muted: #98a3bd;
+  --ki-line: #26365c;
+  --ki-card: #131c33;
+  --ki-accent-text: #a9c4ff;
+  --ki-water-back: rgb(51 105 242 / 0.38);
+  --ki-water-front: rgb(27 42 85 / 0.94);
+  --ki-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.35);
+}
+
+.ki-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 2  The ball ───────────────────────────────────────────── */
+.ki-ball {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  overflow: visible;
+  filter: drop-shadow(0 6px 12px rgb(51 105 242 / 0.28));
+}
+
+.ki-ball-pool {
+  fill: rgb(51 105 242 / 0.16);
+}
+
+/* Rig, outer to inner: float > jump > squash > sway > breath > lean.
+   Origins are in ball units (radius 50): 0 50 is where it touches down. */
+.ki-ball-float,
+.ki-ball-jump,
+.ki-ball-squash,
+.ki-ball-sway,
+.ki-ball-breath {
+  transform-box: view-box;
+  transform-origin: 0 50px;
+}
+
+.ki-ball-lean {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.5s var(--ki-ease, ease);
+}
+
+.ki-ball-float {
+  animation: ki-ball-float 5.6s ease-in-out infinite;
+  animation-delay: var(--ki-ball-delay, 0s);
+}
+
+.ki-ball-sway {
+  animation: ki-ball-sway 6.2s ease-in-out infinite;
+  animation-delay: var(--ki-ball-delay, 0s);
+}
+
+.ki-ball-breath {
+  animation: ki-ball-breath 5.2s ease-in-out infinite;
+}
+
+.ki-ball-lid,
+.ki-ball-eye,
+.ki-ball-cheek {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.ki-ball-lid {
+  animation: ki-ball-blink 5.4s linear infinite;
+  animation-delay: var(--ki-ball-delay, 0s);
+}
+
+.ki-ball-eye {
+  transition: transform 0.38s var(--ki-ease, ease);
+}
+
+.ki-ball-gaze {
+  transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ki-ball-cheek {
+  opacity: 0.85;
+  transition: opacity 0.38s ease, transform 0.38s var(--ki-ease, ease);
+}
+
+.ki-ball-tongue {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* Expressions. neutral, happy (the rig's "smile") and curious come from the
+   studio rig; amazed, skeptical, alert and calm use the same vocabulary. */
+.ki-ball[data-mood="happy"] .ki-ball-eye { transform: scale(1.04, 0.84); }
+.ki-ball[data-mood="happy"] .ki-ball-cheek { opacity: 1; transform: translateY(-1.5px) scale(1.22); }
+.ki-ball[data-mood="happy"] .ki-ball-tongue { opacity: 1; transition-delay: 0.16s; }
+
+.ki-ball[data-mood="curious"] .ki-ball-eye { transform: scale(1.12, 1.14); }
+.ki-ball[data-mood="curious"] .ki-ball-cheek { opacity: 0.5; transform: scale(0.9); }
+.ki-ball[data-mood="curious"] .ki-ball-lean { transform: rotate(9deg); }
+
+.ki-ball[data-mood="amazed"] .ki-ball-eye { transform: translateY(-1px) scale(1.18, 1.24); }
+.ki-ball[data-mood="amazed"] .ki-ball-cheek { opacity: 0.95; transform: scale(1.1); }
+
+.ki-ball[data-mood="skeptical"] .ki-ball-eye.l { transform: scale(1.04, 0.6); }
+.ki-ball[data-mood="skeptical"] .ki-ball-eye.r { transform: scale(1.06, 1.08); }
+.ki-ball[data-mood="skeptical"] .ki-ball-cheek { opacity: 0.45; }
+.ki-ball[data-mood="skeptical"] .ki-ball-lean { transform: rotate(-7deg); }
+
+.ki-ball[data-mood="alert"] .ki-ball-eye { transform: scale(1.1, 1.2); }
+.ki-ball[data-mood="alert"] .ki-ball-cheek { opacity: 0.35; }
+
+.ki-ball[data-mood="calm"] .ki-ball-eye { transform: scale(1.02, 0.56); }
+.ki-ball[data-mood="calm"] .ki-ball-cheek { opacity: 0.95; }
+.ki-ball[data-mood="calm"] .ki-ball-breath { animation-duration: 7s; }
+
+/* Reaction when the reader changes the day: it rides up like on a swell. */
+.ki-ball.is-hop .ki-ball-jump {
+  animation: ki-ball-hop 1s var(--ki-ease, ease) both;
+}
+
+.ki-ball.is-hop .ki-ball-squash {
+  animation: ki-ball-squash 1s var(--ki-ease, ease) both;
+}
+
+@keyframes ki-ball-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.6px); }
+}
+
+@keyframes ki-ball-sway {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+
+@keyframes ki-ball-breath {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(0.991, 1.014); }
+}
+
+@keyframes ki-ball-blink {
+  0%, 94.5%, 100% { transform: scaleY(1); }
+  96.4% { transform: scaleY(0.08); }
+  98% { transform: scaleY(1); }
+}
+
+@keyframes ki-ball-hop {
+  0% { transform: translateY(0); }
+  16% { transform: translateY(1.5px); }
+  48% { transform: translateY(-16px); }
+  80% { transform: translateY(0.8px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes ki-ball-squash {
+  0%, 100% { transform: scale(1, 1); }
+  16% { transform: scale(1.07, 0.93); }
+  46% { transform: scale(0.96, 1.05); }
+  82% { transform: scale(1.05, 0.95); }
+}
+
+/* ── 3  Pictures and the built-in placeholder ──────────────── */
+.ki-media {
+  position: relative;
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--ki-sky-4, #e4ecff);
+  border-radius: 20px;
+}
+
+.ki-media img,
+.ki-media .ki-ph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+
+.ki-ph-sky { fill: #e4ecff; }
+.ki-ph-sun { fill: #ffffff; opacity: 0.9; }
+.ki-ph-w1 { fill: #a9c4ff; }
+.ki-ph-w2 { fill: #6f9bff; }
+.ki-ph-w3 { fill: #3369f2; }
+
+[data-theme="dark"] .ki-media { background: #1b2a55; }
+
+/* ── 4  Page frame, states ─────────────────────────────────── */
+.ki-page {
+  color: var(--ki-ink);
+}
+
+.ki-page .ki-page-inner {
+  max-width: 1160px;
+  padding-block: 1.25rem 4.5rem;
+  text-align: left;
+}
+
+.ki-page p {
+  max-width: none;
+}
+
+.ki-page :focus-visible {
+  outline: 3px solid var(--ki-blue);
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .ki-page :focus-visible {
+  outline-color: var(--ki-sky-2);
+}
+
+.ki-lang-note {
+  margin: 0 0 1rem;
+  font-size: 0.86rem;
+  color: var(--ki-muted);
+}
+
+.ki-noscript {
+  padding: 2rem;
+  color: var(--ki-muted);
+}
+
+.ki-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ki-blue);
+  color: var(--ki-on-blue);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.25s var(--ki-ease);
+}
+
+.ki-btn:hover {
+  background: var(--ki-blue-dark);
+}
+
+.ki-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.25rem, 4vw, 2.5rem);
+  min-height: clamp(280px, 46vh, 420px);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  background: var(--ki-card);
+  border-radius: 28px;
+  box-shadow: var(--ki-shadow);
+}
+
+.ki-state-ball {
+  flex: 0 0 auto;
+  width: clamp(84px, 14vw, 128px);
+}
+
+.ki-state-text {
+  max-width: 30rem;
+  color: var(--ki-muted);
+  font-size: 1.05rem;
+}
+
+.ki-page .ki-state-title {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.3rem, 1.1rem + 1vw, 1.7rem);
+  color: var(--ki-ink);
+}
+
+.ki-state-text .ki-btn {
+  margin-top: 1.1rem;
+}
+
+/* ── 5  Issue: masthead, cover, the ball's corner ──────────── */
+.ki-issue {
+  --ki-pad: clamp(1.1rem, 3vw, 2rem);
+  scroll-margin-top: 5.5rem;
+  transition: opacity 0.3s ease;
+}
+
+.ki-issue.is-switching {
+  opacity: 0.55;
+}
+
+.ki-front {
+  position: relative;
+  overflow: hidden;
+  background: var(--ki-card);
+  border-radius: 28px;
+  box-shadow: var(--ki-shadow);
+}
+
+.ki-mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.9rem var(--ki-pad);
+  border-bottom: 1px solid var(--ki-line);
+}
+
+.ki-mast-id {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  margin: 0;
+  font-family: var(--ki-mono);
+}
+
+.ki-mast-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ki-muted);
+}
+
+.ki-mast-num {
+  font-size: 1.9rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ki-blue);
+}
+
+[data-theme="dark"] .ki-mast-num {
+  color: var(--ki-sky-2);
+}
+
+/* "Nachgetragen": a quiet, honest note with an explanation on hover, focus or tap. */
+.ki-backfilled {
+  position: relative;
+  display: inline-flex;
+}
+
+.ki-backfilled-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--ki-sky-3);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ki-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: help;
+}
+
+.ki-backfilled-btn i {
+  font-size: 0.74rem;
+}
+
+.ki-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: min(19rem, 76vw);
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: #0e1a33;
+  color: #fff;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  pointer-events: none;
+}
+
+.ki-backfilled:hover .ki-tip,
+.ki-backfilled:focus-within .ki-tip,
+.ki-backfilled.is-open .ki-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+[data-theme="dark"] .ki-tip {
+  background: #e6ebf5;
+  color: #0e1a33;
+}
+
+.ki-mast-nav {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.ki-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--ki-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ki-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.25s var(--ki-ease), border-color 0.25s var(--ki-ease), color 0.25s var(--ki-ease);
+}
+
+.ki-nav-btn i {
+  font-size: 0.82rem;
+  color: var(--ki-accent-text);
+}
+
+.ki-nav-btn:hover:not(:disabled) {
+  background: var(--ki-surface);
+  border-color: var(--ki-sky-3);
+}
+
+.ki-nav-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.ki-nav-btn--archive {
+  margin-left: 0.35rem;
+  background: var(--ki-surface);
+  border-color: transparent;
+}
+
+.ki-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  grid-template-areas:
+    "media text"
+    "voice voice";
+  align-items: center;
+  gap: clamp(1.25rem, 3.4vw, 2.75rem);
+  padding: var(--ki-pad) var(--ki-pad) 0;
+}
+
+.ki-cover-media {
+  grid-area: media;
+  aspect-ratio: 1200 / 630;
+}
+
+.ki-cover-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+/* Every second issue mirrors the cover. */
+.ki-issue--flip .ki-cover {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+  grid-template-areas:
+    "text media"
+    "voice voice";
+}
+
+.ki-cover-weekday {
+  margin: 0 0 0.35rem;
+  font-family: var(--ki-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ki-accent-text);
+}
+
+.ki-page .ki-cover-date {
+  margin: 0 0 0.9rem;
+  font-size: clamp(1.9rem, 1.25rem + 2.5vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--ki-ink);
+  outline-offset: 6px;
+}
+
+.ki-cover-dek {
+  margin: 0;
+  font-size: clamp(1.02rem, 0.95rem + 0.4vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ki-ink);
+  text-wrap: pretty;
+}
+
+.ki-cover-meta {
+  margin: 0.9rem 0 0;
+  font-family: var(--ki-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--ki-muted);
+}
+
+/* The ball's corner: it floats on a slow waterline at the bottom of the cover. */
+.ki-voice {
+  position: relative;
+  grid-area: voice;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.75rem clamp(1rem, 2.4vw, 1.75rem);
+  margin: 0 calc(var(--ki-pad) * -1);
+  padding: 0.5rem var(--ki-pad) 4.6rem;
+}
+
+.ki-voice.has-fact {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 17rem);
+}
+
+.ki-water {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  /* twice the cover's width, never narrower than 1200px so the waves stay long */
+  width: max(200%, 1200px);
+  max-width: none;
+  height: calc(62px * var(--ki-swell, 1));
+  pointer-events: none;
+}
+
+.ki-water--back {
+  z-index: 0;
+  fill: var(--ki-water-back);
+  animation: ki-drift var(--ki-drift-back, 30s) linear infinite;
+}
+
+.ki-water--front {
+  z-index: 2;
+  fill: var(--ki-water-front);
+  animation: ki-drift var(--ki-drift-front, 22s) linear infinite reverse;
+}
+
+@keyframes ki-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* The day's mood moves the water a little. */
+.ki-issue--mood-calm { --ki-swell: 0.72; --ki-drift-back: 42s; --ki-drift-front: 32s; }
+.ki-issue--mood-alert { --ki-swell: 1.22; --ki-drift-back: 22s; --ki-drift-front: 16s; }
+.ki-issue--mood-amazed { --ki-swell: 1.16; }
+.ki-issue--mood-skeptical { --ki-swell: 0.9; }
+
+.ki-voice-ball {
+  position: relative;
+  z-index: 1;
+  width: clamp(96px, 10.5vw, 132px);
+  margin-bottom: -3.9rem;
+}
+
+.ki-bubble {
+  position: relative;
+  z-index: 3;
+  align-self: center;
+  justify-self: start;
+  max-width: 44rem;
+  padding: 0.9rem 1.25rem 1.05rem;
+  border-radius: 20px;
+  background: var(--ki-sky-4);
+}
+
+.ki-bubble::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  bottom: 1.2rem;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.ki-bubble-label,
+.ki-fact-label,
+.ki-why-label,
+.ki-eyebrow {
+  margin: 0 0 0.3rem;
+  font-family: var(--ki-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ki-accent-text);
+}
+
+.ki-bubble-text {
+  margin: 0;
+  font-size: clamp(1.02rem, 0.96rem + 0.35vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ki-ink);
+  text-wrap: pretty;
+}
+
+.ki-fact {
+  position: relative;
+  z-index: 3;
+  align-self: center;
+  padding-left: clamp(1rem, 2vw, 1.5rem);
+  border-left: 1px solid var(--ki-line);
+}
+
+.ki-fact-value {
+  margin: 0.1rem 0 0.35rem;
+  font-size: clamp(2.1rem, 1.5rem + 2.2vw, 3rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ki-blue);
+}
+
+[data-theme="dark"] .ki-fact-value {
+  color: var(--ki-sky-2);
+}
+
+.ki-fact-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ki-muted);
+}
+
+/* A new issue settles in softly. */
+.ki-issue.is-entering .ki-cover-media,
+.ki-issue.is-entering .ki-cover-text,
+.ki-issue.is-entering .ki-bubble,
+.ki-issue.is-entering .ki-fact,
+.ki-issue.is-entering .ki-story {
+  animation: ki-rise 0.7s var(--ki-ease) both;
+}
+
+.ki-issue.is-entering .ki-cover-text { animation-delay: 0.06s; }
+.ki-issue.is-entering .ki-bubble { animation-delay: 0.16s; }
+.ki-issue.is-entering .ki-fact { animation-delay: 0.22s; }
+.ki-issue.is-entering .ki-story { animation-delay: calc(0.2s + var(--ki-i, 0) * 0.05s); }
+
+@keyframes ki-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 860px) {
+  .ki-cover,
+  .ki-issue--flip .ki-cover {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "media"
+      "text"
+      "voice";
+  }
+}
+
+@media (max-width: 760px) {
+  .ki-voice,
+  .ki-voice.has-fact {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "fact fact"
+      "bubble bubble"
+      "ball .";
+    align-items: start;
+    gap: 0.9rem 1rem;
+    padding-bottom: 4.1rem;
+  }
+
+  .ki-voice .ki-bubble {
+    grid-area: bubble;
+    justify-self: stretch;
+  }
+
+  .ki-voice .ki-bubble::before {
+    left: 2.1rem;
+    bottom: -8px;
+  }
+
+  .ki-voice-ball {
+    grid-area: ball;
+    width: 84px;
+    margin: 0.35rem 0 -3.2rem 0.35rem;
+  }
+
+  .ki-fact {
+    grid-area: fact;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 0.9rem;
+    margin-bottom: 0.35rem;
+    padding: 0.9rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--ki-line);
+  }
+
+  .ki-fact-label {
+    grid-column: 1 / -1;
+  }
+
+  .ki-fact-value {
+    margin: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .ki-front {
+    border-radius: 22px;
+  }
+
+  .ki-nav-btn {
+    padding: 0;
+  }
+
+  .ki-nav-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ki-nav-btn--archive {
+    margin-left: 0.15rem;
+  }
+}
+
+/* ── 6  Stories ────────────────────────────────────────────── */
+.ki-stories {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(2.25rem, 4.5vw, 3.75rem) clamp(1.5rem, 3.2vw, 2.75rem);
+  margin-top: clamp(2.25rem, 5vw, 3.75rem);
+}
+
+.ki-story {
+  grid-column: span 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.ki-story-head {
+  min-width: 0;
+}
+
+.ki-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--ki-sky-4);
+  color: var(--ki-accent-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ki-chip i {
+  font-size: 0.74rem;
+}
+
+.ki-story-title {
+  margin: 0;
+  font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.45rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  color: var(--ki-ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ki-story-summary {
+  margin: 0.7rem 0 0;
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--ki-ink);
+}
+
+/* "Warum das wichtig ist": set off as its own panel. */
+.ki-why {
+  position: relative;
+  padding: 1rem 1.15rem 1.1rem 1.15rem;
+  border: 1px solid var(--ki-line);
+  border-radius: 18px;
+  background: var(--ki-card);
+}
+
+.ki-why-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.ki-why-label::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 29%, #a9c4ff 0%, #3369f2 55%, #254ebf 100%);
+}
+
+.ki-why-text {
+  margin: 0;
+  font-size: 0.97rem;
+  line-height: 1.6;
+  color: var(--ki-ink);
+}
+
+.ki-story-foot {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.ki-story-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ki-muted);
+}
+
+.ki-story-date i {
+  margin-right: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--ki-accent-text);
+}
+
+.ki-story-conf::before {
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--ki-sky-2);
+  vertical-align: 0.1em;
+}
+
+.ki-story-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.ki-story-sources-label {
+  color: var(--ki-muted);
+}
+
+.ki-source {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  max-width: 100%;
+  color: var(--ki-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--ki-sky-3);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  overflow-wrap: anywhere;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.ki-source i {
+  font-size: 0.68rem;
+}
+
+.ki-source:hover {
+  text-decoration-color: currentColor;
+}
+
+.ki-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--ki-muted);
+}
+
+/* Issues without story pictures (older ones): only the lead keeps a full
+   placeholder scene, the others get a slim band of waves. */
+.ki-issue--plain .ki-story:not(.ki-story--lead) > .ki-media {
+  aspect-ratio: 16 / 5;
+  align-self: start;
+}
+
+/* Lead story and wide rows: picture and "why" on one side, text on the other. */
+.ki-story--lead,
+.ki-story--row {
+  grid-column: 1 / -1;
+}
+
+.ki-story--lead .ki-story-title {
+  font-size: clamp(1.5rem, 1.05rem + 1.9vw, 2.3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.ki-story--lead .ki-story-summary {
+  font-size: clamp(1rem, 0.96rem + 0.25vw, 1.1rem);
+}
+
+@media (min-width: 900px) {
+  .ki-story--lead,
+  .ki-story--row {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    grid-template-areas:
+      "media head"
+      "why foot";
+    column-gap: clamp(1.5rem, 3.2vw, 2.75rem);
+    row-gap: 1.15rem;
+  }
+
+  .ki-story--row {
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+  }
+
+  .ki-story--lead > .ki-media,
+  .ki-story--row > .ki-media { grid-area: media; }
+  .ki-story--lead > .ki-story-head,
+  .ki-story--row > .ki-story-head { grid-area: head; align-self: center; }
+  .ki-story--lead > .ki-why,
+  .ki-story--row > .ki-why { grid-area: why; align-self: start; }
+  .ki-story--lead > .ki-story-foot,
+  .ki-story--row > .ki-story-foot { grid-area: foot; align-self: start; }
+
+  .ki-story--flip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+    grid-template-areas:
+      "head media"
+      "foot why";
+  }
+
+  .ki-story--row.ki-story--flip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+  }
+
+  /* Third layout: the lead keeps a wide column and stays in view while
+     the first two supporting stories pass on the right. */
+  .ki-story--stack {
+    grid-column: 1 / span 7;
+    grid-row: 1 / span 2;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    position: sticky;
+    top: 5.75rem;
+    align-self: start;
+  }
+
+  .ki-story--stack > .ki-media,
+  .ki-story--stack > .ki-story-head,
+  .ki-story--stack > .ki-why,
+  .ki-story--stack > .ki-story-foot {
+    grid-area: auto;
+  }
+
+  .ki-story--side {
+    grid-column: 8 / -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .ki-story {
+    grid-column: 1 / -1;
+  }
+
+  .ki-media {
+    border-radius: 16px;
+  }
+}
+
+/* ── 7  Pager ──────────────────────────────────────────────── */
+.ki-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  padding-top: clamp(1.5rem, 3vw, 2rem);
+  border-top: 1px solid var(--ki-line);
+}
+
+.ki-pager-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--ki-line);
+  border-radius: 20px;
+  background: var(--ki-card);
+  color: var(--ki-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.25s var(--ki-ease), box-shadow 0.25s var(--ki-ease);
+}
+
+.ki-pager-card--newer {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.ki-pager-card:hover {
+  border-color: var(--ki-sky-3);
+  box-shadow: var(--ki-shadow);
+}
+
+.ki-pager-thumb {
+  flex: 0 0 clamp(84px, 14vw, 132px);
+  aspect-ratio: 1200 / 630;
+  border-radius: 12px;
+}
+
+.ki-pager-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.ki-pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--ki-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ki-accent-text);
+}
+
+.ki-pager-card--newer .ki-pager-label {
+  justify-content: flex-end;
+}
+
+.ki-pager-date {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ki-pager-issue {
+  font-size: 0.84rem;
+  color: var(--ki-muted);
+}
+
+@media (max-width: 639px) {
+  .ki-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ki-pager-gap {
+    display: none;
+  }
+}
+
+/* ── 8  Archive ────────────────────────────────────────────── */
+.ki-archive {
+  position: relative;
+  margin-top: clamp(3rem, 7vw, 5rem);
+  scroll-margin-top: 5.5rem;
+}
+
+.ki-archive-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 clamp(1.25rem, 5vw, 3.5rem) 0 0.25rem;
+}
+
+.ki-page .ki-archive-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.2rem);
+  letter-spacing: -0.02em;
+  color: var(--ki-ink);
+}
+
+.ki-archive-sub {
+  margin: 0.3rem 0 1.1rem;
+  color: var(--ki-muted);
+  font-size: 0.95rem;
+}
+
+/* The ball peeks over the edge of the archive and looks at the day you point at. */
+.ki-archive-ball {
+  position: relative;
+  z-index: 0;
+  flex: 0 0 auto;
+  width: clamp(72px, 9vw, 96px);
+  margin-bottom: clamp(-46px, -4.4vw, -34px);
+}
+
+.ki-archive-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: clamp(1.25rem, 3.5vw, 2.75rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--ki-card);
+  border-radius: 28px;
+  box-shadow: var(--ki-shadow);
+}
+
+.ki-archive-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.ki-months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ki-months-year {
+  flex: 0 0 100%;
+  font-family: var(--ki-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  color: var(--ki-muted);
+}
+
+.ki-months-year:not(:first-child) {
+  margin-top: 0.5rem;
+}
+
+.ki-month,
+.ki-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--ki-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ki-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.25s var(--ki-ease), border-color 0.25s var(--ki-ease), color 0.25s var(--ki-ease);
+}
+
+.ki-month:hover,
+.ki-filter-chip:hover {
+  border-color: var(--ki-sky-3);
+  background: var(--ki-surface);
+}
+
+.ki-month-count {
+  font-family: var(--ki-mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--ki-muted);
+}
+
+.ki-month.is-active,
+.ki-filter-chip.is-active {
+  border-color: var(--ki-blue);
+  background: var(--ki-blue);
+  color: var(--ki-on-blue);
+}
+
+.ki-month.is-active .ki-month-count {
+  color: rgb(255 255 255 / 0.82);
+}
+
+.ki-month.is-dim:not(.is-active) {
+  opacity: 0.45;
+}
+
+.ki-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ki-line);
+}
+
+.ki-filter-chip i {
+  font-size: 0.76rem;
+  color: var(--ki-accent-text);
+}
+
+.ki-filter-chip.is-active i {
+  color: inherit;
+}
+
+.ki-preview {
+  margin-top: auto;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 16px;
+  background: var(--ki-surface);
+  min-height: 7.5rem;
+}
+
+.ki-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.7rem;
+  margin: 0 0 0.35rem;
+}
+
+.ki-preview-issue,
+.ki-preview-note {
+  font-family: var(--ki-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ki-accent-text);
+}
+
+.ki-preview-note {
+  color: var(--ki-muted);
+}
+
+.ki-preview-date {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.ki-preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ki-muted);
+}
+
+.ki-cal {
+  min-width: 0;
+}
+
+.ki-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.ki-cal-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ki-ink);
+}
+
+.ki-cal-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ki-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ki-accent-text);
+  cursor: pointer;
+  transition: background 0.25s var(--ki-ease), border-color 0.25s var(--ki-ease);
+}
+
+.ki-cal-step:hover:not(:disabled) {
+  background: var(--ki-surface);
+  border-color: var(--ki-sky-3);
+}
+
+.ki-cal-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ki-cal-week,
+.ki-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 0.8vw, 8px);
+}
+
+.ki-cal-week {
+  margin-bottom: 0.4rem;
+}
+
+.ki-cal-wd {
+  font-family: var(--ki-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ki-muted);
+}
+
+.ki-cal-wd abbr {
+  text-decoration: none;
+}
+
+.ki-cal-cell {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  min-width: 0;
+  border-radius: 12px;
+}
+
+.ki-cal-num {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 1;
+  min-width: 1.6em;
+  padding: 0.12em 0.4em;
+  border-radius: 999px;
+  font-family: var(--ki-mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.ki-cal-cell--empty {
+  background: var(--ki-surface);
+}
+
+.ki-cal-cell--empty .ki-cal-num {
+  color: var(--ki-muted);
+  opacity: 0.7;
+}
+
+.ki-cal-day {
+  padding: 0;
+  border: 0;
+  background: var(--ki-sky-4);
+  cursor: pointer;
+  transition: transform 0.3s var(--ki-ease), opacity 0.3s ease, box-shadow 0.3s var(--ki-ease);
+}
+
+.ki-cal-day .ki-cal-thumb {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: inherit;
+}
+
+.ki-cal-day .ki-cal-num {
+  background: #fff;
+  color: #0e1a33;
+  box-shadow: 0 1px 3px rgb(14 26 51 / 0.18);
+}
+
+.ki-cal-day:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgb(37 78 191 / 0.22);
+}
+
+.ki-cal-day.is-selected {
+  box-shadow: 0 0 0 2px var(--ki-card), 0 0 0 5px var(--ki-blue);
+}
+
+.ki-cal-day.is-selected .ki-cal-num {
+  background: var(--ki-blue);
+  color: #fff;
+}
+
+.ki-cal-day.is-dim {
+  opacity: 0.26;
+}
+
+.ki-cal-hint {
+  margin: 1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ki-muted);
+}
+
+@media (hover: none) {
+  .ki-cal-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .ki-archive-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ki-preview {
+    order: 3;
+    min-height: 0;
+  }
+
+  .ki-cal {
+    order: 2;
+  }
+
+  .ki-archive-side {
+    display: contents;
+  }
+
+  .ki-months {
+    order: 0;
+  }
+
+  .ki-filter {
+    order: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .ki-archive-panel {
+    border-radius: 22px;
+  }
+
+  .ki-cal-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 9px;
+  }
+
+  .ki-cal-num {
+    top: 3px;
+    left: 3px;
+    font-size: 0.68rem;
+    padding: 0.08em 0.32em;
+  }
+}
+
+/* ── 9  Homepage band ──────────────────────────────────────── */
+.ki-news-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  padding-block: clamp(4rem, 9vh, 6.5rem);
+  background: linear-gradient(125deg, var(--primary) 0%, #356cf8 28%, #2651c7 60%, var(--primary-dark) 100%);
+  background-size: 200% 200%;
+  animation: gradientFlow 14s ease-in-out infinite;
+}
+
+.ki-news-band .wave-divider {
+  height: 56px;
+  z-index: 0;
+}
+
+.ki-band-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 3.5rem);
+}
+
+.ki-news-kicker {
+  color: #cfe0ff;
+}
+
+.ki-band-head {
+  text-align: left;
+}
+
+.ki-band-head h2 {
+  max-width: 18ch;
+  color: #fff;
+}
+
+.ki-band-lead {
+  max-width: 46ch;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 1.05rem;
+}
+
+.ki-band-card {
+  overflow: hidden;
+  min-height: 220px;
+  border-radius: 24px;
+  background: var(--ki-card);
+  color: var(--ki-ink);
+  box-shadow: 0 24px 60px rgb(8 20 53 / 0.35), 0 4px 14px rgb(8 20 53 / 0.2);
+  text-align: left;
+}
+
+.ki-band-card :focus-visible {
+  outline: 3px solid var(--ki-blue);
+  outline-offset: 2px;
+}
+
+.ki-band-cover {
+  position: relative;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ki-band-cover .ki-media {
+  aspect-ratio: 2 / 1;
+  border-radius: 0;
+}
+
+.ki-band-cover:focus-visible {
+  outline-offset: -4px;
+}
+
+.ki-band-issue {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.9rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.6rem;
+  max-width: calc(100% - 1.8rem);
+  padding: 0.4rem 0.8rem;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.94);
+  color: #0e1a33;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  box-shadow: 0 4px 14px rgb(14 26 51 / 0.14);
+}
+
+.ki-band-issue-no {
+  font-family: var(--ki-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #254ebf;
+}
+
+.ki-band-voice {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem clamp(1rem, 3vw, 1.4rem) 0.2rem;
+}
+
+.ki-band-voice .ki-bubble {
+  justify-self: stretch;
+  padding: 0.7rem 1rem 0.8rem;
+  border-radius: 16px;
+}
+
+.ki-band-voice .ki-bubble::before {
+  bottom: calc(50% - 8px);
+}
+
+.ki-band-voice .ki-bubble-text {
+  font-size: 0.98rem;
+}
+
+.ki-band-list {
+  margin: 0;
+  padding: 0.4rem clamp(1rem, 3vw, 1.4rem) 0;
+  list-style: none;
+}
+
+.ki-band-item + .ki-band-item {
+  border-top: 1px solid var(--ki-line);
+}
+
+.ki-band-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.1rem 0.9rem;
+  padding: 0.75rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ki-band-cat {
+  grid-column: 1;
+  font-family: var(--ki-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ki-accent-text);
+}
+
+.ki-band-title {
+  grid-column: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 0.98rem;
+  line-height: 1.35;
+}
+
+.ki-band-link > i {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 0.8rem;
+  color: var(--ki-sky-2);
+  transition: transform 0.25s var(--ki-ease), color 0.25s var(--ki-ease);
+}
+
+.ki-band-link:hover .ki-band-title {
+  color: var(--ki-accent-text);
+}
+
+.ki-band-link:hover > i {
+  color: var(--ki-blue);
+  transform: translateX(3px);
+}
+
+.ki-band-foot {
+  padding: 0.6rem clamp(1rem, 3vw, 1.4rem) clamp(1rem, 3vw, 1.4rem);
+}
+
+.ki-band-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0 1.3rem;
+  border-radius: 999px;
+  background: var(--ki-blue);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: background 0.25s var(--ki-ease);
+}
+
+.ki-band-cta:hover {
+  background: var(--ki-blue-dark);
+}
+
+.ki-band-cta i {
+  transition: transform 0.25s var(--ki-ease);
+}
+
+.ki-band-cta:hover i {
+  transform: translateX(4px);
+}
+
+.ki-band-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 220px;
+  padding: 1.5rem;
+  color: var(--ki-muted);
+  font-size: 0.95rem;
+}
+
+.ki-band-loading .ki-ball {
+  width: 52px;
+}
+
+@media (max-width: 860px) {
+  .ki-band-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.45rem;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .ki-news-band {
+    padding-block: 3.25rem;
+  }
+
+  .ki-news-band .wave-divider {
+    height: 42px;
+  }
+
+  .ki-band-head h2 {
+    max-width: none;
+    font-size: 2rem;
+  }
+
+  .ki-band-lead {
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  .ki-band-card {
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ki-band-head h2 {
+    font-size: 1.82rem;
+  }
+}
+
+/* ── 10  Reduced motion: everything holds still ────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .ki-ball *,
+  .ki-water,
+  .ki-news-band,
+  .ki-issue.is-entering .ki-cover-media,
+  .ki-issue.is-entering .ki-cover-text,
+  .ki-issue.is-entering .ki-bubble,
+  .ki-issue.is-entering .ki-fact,
+  .ki-issue.is-entering .ki-story {
+    animation: none !important;
+  }
+
+  .ki-ball *,
+  .ki-issue,
+  .ki-cal-day,
+  .ki-tip,
+  .ki-band-link > i,
+  .ki-band-cta i {
+    transition: none !important;
+  }
+
+  .ki-cal-day:hover {
+    transform: none;
+  }
+}

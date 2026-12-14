@@ -1,9 +1,10 @@
 /* ============================================================
  * KIFlowstate – KI-News homepage band
  * ------------------------------------------------------------
- *  Fills #ki-news-latest on index.html with the latest digest:
- *  date, dek, top 3 item headlines + source chips, and a link
- *  to the full KI-News page. Pure read from window.KINews.
+ *  Fills #ki-news-latest on index.html with the latest issue:
+ *  its cover, the ball with the day's take, and the top three
+ *  headlines with their topic. Everything links to the issue on
+ *  ki-news.html. Pure read from window.KINews.
  * ============================================================ */
 
 (function () {
@@ -34,97 +35,79 @@
     if (band) band.style.display = "none";
   }
 
-  const t = KINews.t;
-  const esc = KINews.esc;
+  const K = KINews;
+  const t = K.t;
+  const esc = K.esc;
 
-  function dateLabel(day) {
-    return day.date_label || day.date || "";
-  }
-
-  function metaLine(day) {
-    const items = day.item_count != null ? day.item_count : (day.items || []).length;
-    const srcs =
-      day.source_count != null ? day.source_count : (day.sources || []).length;
-    const parts = [];
-    if (items) parts.push(items + " " + t("kinews_items_label", "updates"));
-    if (srcs) parts.push(srcs + " " + t("kinews_sources_label", "sources"));
-    return parts.join(" · ");
-  }
+  K.bindMedia(mount);
 
   function skeleton() {
     mount.innerHTML =
-      '<div class="ki-home-skeleton" role="status" aria-live="polite">' +
-      '<span class="ki-home-spinner" aria-hidden="true"></span>' +
-      "<span>" +
-      esc(t("kinews_loading", "Loading news…")) +
-      "</span></div>";
+      '<div class="ki-band-loading" role="status">' +
+      K.ball({ mood: "curious", pool: false }) +
+      "<span>" + esc(t("kinews_loading", "Loading news…")) + "</span></div>";
   }
 
   function render() {
     if (!latest) return;
     const day = latest;
+    const date = day.date;
+    const href = "ki-news.html#" + encodeURIComponent(date);
     const items = (day.items || []).slice(0, TOP_N);
+    const itemCount = (day.items || []).length;
+    const sourceCount = K.uniqueSources(day.sources).length || day.source_count || 0;
+    const take = typeof day.ball_take === "string" ? K.cleanProse(day.ball_take) : "";
+    const longDate = K.formatDate(date, "long");
+    const image = (day.hero && day.hero.image) || "";
 
     const rows = items
       .map(function (item) {
-        const title = esc(item.title || "");
-        const src = item.source || (item.sources && item.sources[0]);
-        let chip = "";
-        if (src && src.url) {
-          chip =
-            '<a class="ki-home-chip" href="' +
-            esc(src.url) +
-            '" target="_blank" rel="noopener noreferrer" ' +
-            'title="' +
-            esc(KINews.sourceLabel(src)) +
-            '">' +
-            '<i class="fas fa-link" aria-hidden="true"></i>' +
-            esc(KINews.sourceLabel(src)) +
-            "</a>";
-        }
+        const cat = K.categoryLabel(item.category, item.category_label);
         return (
-          '<li class="ki-home-item">' +
-          '<span class="ki-home-bullet" aria-hidden="true"></span>' +
-          '<div class="ki-home-item-body">' +
-          '<p class="ki-home-item-title" lang="de">' +
-          title +
-          "</p>" +
-          chip +
-          "</div></li>"
+          '<li class="ki-band-item"><a class="ki-band-link" href="' + href + '">' +
+          (cat ? '<span class="ki-band-cat">' + esc(cat) + "</span>" : "") +
+          '<span class="ki-band-title" lang="de">' + esc(K.cleanProse(item.title || "")) + "</span>" +
+          '<i class="fas fa-arrow-right" aria-hidden="true"></i>' +
+          "</a></li>"
         );
       })
       .join("");
 
-    const dek = KINews.cleanSummary(day.dek || day.summary || "");
-
     mount.innerHTML =
-      '<div class="ki-home-card-head">' +
-      '<span class="ki-home-date" lang="de"><i class="fas fa-calendar-day" aria-hidden="true"></i>' +
-      esc(dateLabel(day)) +
-      "</span>" +
-      '<span class="ki-home-meta">' +
-      esc(metaLine(day)) +
-      "</span>" +
-      "</div>" +
-      (dek ? '<p class="ki-home-dek" lang="de">' + esc(dek) + "</p>" : "") +
-      '<ul class="ki-home-list">' +
-      rows +
-      "</ul>" +
-      '<a class="ki-home-cta" href="ki-news.html">' +
+      '<a class="ki-band-cover" href="' + href + '" aria-label="' +
+      esc(K.tf("kinews_open_issue", "Open the issue from {date}", { date: longDate })) + '">' +
+      K.media(image, { seed: date, alt: "", tag: "span", width: 1200, height: 630 }) +
+      '<span class="ki-band-issue">' +
+      (Number.isFinite(day.issue)
+        ? '<span class="ki-band-issue-no">' + esc(t("kinews_issue", "Issue") + " " + day.issue) + "</span>"
+        : "") +
+      "<span>" + esc(longDate) + "</span></span>" +
+      "</a>" +
+      '<div class="ki-band-voice">' +
+      K.ball({ mood: K.normMood(day.mood), pool: false }) +
+      '<div class="ki-bubble">' +
+      (take
+        ? '<p class="ki-bubble-label">' + esc(t("kinews_take_label", "In short")) + "</p>" +
+          '<p class="ki-bubble-text" lang="de">' + esc(take) + "</p>"
+        : '<p class="ki-bubble-text">' + esc(K.countLine(itemCount, sourceCount)) + "</p>") +
+      "</div></div>" +
+      (rows ? '<ul class="ki-band-list">' + rows + "</ul>" : "") +
+      '<div class="ki-band-foot"><a class="ki-band-cta" href="ki-news.html">' +
       esc(t("kinews_home_cta", "See all AI news")) +
-      ' <i class="fas fa-arrow-right" aria-hidden="true"></i></a>';
+      ' <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>';
   }
 
   async function load() {
     skeleton();
     try {
-      const day = await KINews.getLatest();
+      const day = await K.getLatest();
       if (isStale(day)) {
         hideBand();
         return;
       }
       latest = day;
       render();
+      K.startLife();
     } catch (e) {
       // Feed unreachable or broken: no error box on the homepage, the
       // band simply stays away until the feed is back.
@@ -133,7 +116,7 @@
   }
 
   // Re-render labels/dates when the user flips DE/EN (content stays German).
-  KINews.onLangChange(function () {
+  K.onLangChange(function () {
     if (latest) render();
   });
 

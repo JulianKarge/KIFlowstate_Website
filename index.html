@@ -76,8 +76,9 @@
     <link rel="stylesheet" href="css/vendor/fontawesome/css/all.min.css?v=6.5.2" />
 
     <!-- Local assets (CORRECTED PATHS) -->
-    <link rel="stylesheet" href="css/styles.css?v=videos-20261113b" />
+    <link rel="stylesheet" href="css/styles.css?v=20261214" />
     <link rel="stylesheet" href="css/youtube-promo.css?v=latest-video-20261017" />
+    <link rel="stylesheet" href="css/ki-news.css?v=20261214" />
     <script type="importmap">
       {
         "imports": {
@@ -85,13 +86,13 @@
         }
       }
     </script>
-    <script defer src="js/translations.js?v=videos-20261113b"></script>
+    <script defer src="js/translations.js?v=20261214"></script>
     <script defer src="js/script.js?v=document-flow-20260906"></script>
     <script defer src="js/youtube-promo.js?v=20261114"></script>
     <script defer src="js/hero-waves.js?v=performance-20261013"></script>
     <script defer src="js/method-flow.js?v=flowfield-3"></script>
-    <script defer src="js/ki-news.js"></script>
-    <script defer src="js/ki-news-home.js"></script>
+    <script defer src="js/ki-news.js?v=20261214"></script>
+    <script defer src="js/ki-news-home.js?v=20261214"></script>
     <script type="module" src="js/hero-logo-loader.js?v=performance-20261013"></script>
   </head>
 
@@ -663,25 +664,27 @@
 
     <!-- ▸▸ KI-NEWS BAND ---------------------------------------------------- -->
     <!--
-      Live teaser of the latest Daily AI News digest. Data is fetched at
-      runtime from the separate DailyNews JSON feed (Hermes agent updates it);
-      #ki-news-latest is filled by js/ki-news-home.js. Full archive: ki-news.html.
+      Live teaser of the latest KI-News issue: cover, the ball's take and the
+      top three headlines. Data is fetched at runtime from the separate
+      DailyNews JSON feed; #ki-news-latest is filled by js/ki-news-home.js,
+      which hides the whole band when the feed is unreachable or stale.
+      Styles: css/ki-news.css. Full archive: ki-news.html.
     -->
     <section id="ki-news" class="ki-news-band reveal" aria-labelledby="ki-news-title">
       <svg class="wave-divider wave-top" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0,40 C200,10 400,10 600,30 C800,50 1000,50 1200,20 L1200,0 L0,0 Z"></path>
       </svg>
 
-      <div class="container ki-news-band-inner">
-        <div class="ki-news-band-head">
+      <div class="container ki-band-inner">
+        <div class="ki-band-head">
           <span class="section-kicker ki-news-kicker" data-translate="kinews_home_kicker">Tägliche KI-News</span>
           <h2 id="ki-news-title" data-translate="kinews_home_title">Was heute in der KI-Welt passiert</h2>
-          <p class="ki-news-band-lead" data-translate="kinews_home_lead">
+          <p class="ki-band-lead" data-translate="kinews_home_lead">
             Jeden Tag fasst unser Agent die wichtigsten KI-Entwicklungen zusammen, mit Quellen und einer Einordnung, was sie für den Mittelstand bedeuten.
           </p>
         </div>
 
-        <div class="ki-news-home-card" id="ki-news-latest" aria-live="polite">
+        <div class="ki-band-card" id="ki-news-latest">
           <!-- Filled by js/ki-news-home.js -->
         </div>
       </div>

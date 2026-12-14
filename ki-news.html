@@ -35,14 +35,12 @@
     <link rel="stylesheet" href="css/vendor/fontawesome/css/all.min.css?v=6.5.2" />
 
     <!-- Local assets -->
-    <link rel="stylesheet" href="css/vendor/swiper-bundle.min.css?v=mobile-swiper-2" />
-    <link rel="stylesheet" href="css/styles.css?v=videos-20261113" />
-    <script defer src="js/translations.js?v=videos-20261113"></script>
+    <link rel="stylesheet" href="css/styles.css?v=20261214" />
+    <link rel="stylesheet" href="css/ki-news.css?v=20261214" />
+    <script defer src="js/translations.js?v=20261214"></script>
     <script defer src="js/script.js"></script>
-    <script defer src="js/vendor/swiper-bundle.min.js?v=mobile-swiper-2"></script>
-    <script defer src="js/mobile-card-swipers.js?v=mobile-swiper-2"></script>
-    <script defer src="js/ki-news.js?v=mobile-swiper-2"></script>
-    <script defer src="js/ki-news-page.js?v=ki-news-rail-1"></script>
+    <script defer src="js/ki-news.js?v=20261214"></script>
+    <script defer src="js/ki-news-page.js?v=20261214"></script>
   </head>
 
   <body>
@@ -104,7 +102,7 @@
         <span class="resources-eyebrow" data-translate="kinews_eyebrow">Tägliche KI-News</span>
         <h1 id="kinews-title" data-translate="kinews_page_title">KI-News, jeden Tag eingeordnet</h1>
         <p data-translate="kinews_page_subtitle">
-          Wählen Sie einen Tag, um den vollständigen Digest mit Quellen zu sehen.
+          Jeden Tag eine kleine Ausgabe: die wichtigsten Meldungen, kurz eingeordnet und mit Quellen.
         </p>
       </div>
 
@@ -130,34 +128,25 @@
       </div>
     </section>
 
-    <!-- ▸▸ KI-NEWS MAIN --------------------------------------------------- -->
-    <div class="resources-main kinews-main">
-      <div class="container kinews-stage">
-        <!-- DAY ARCHIVE -->
-        <div class="ki-rail-head">
-          <h2 class="resources-sidebar-title" data-translate="kinews_sidebar_title">Alle Tage</h2>
-          <span class="ki-rail-hint">Alle Tage sichtbar</span>
-        </div>
+    <!-- ▸▸ KI-NEWS -------------------------------------------------------- -->
+    <!--
+      One day = one small issue. Everything below is rendered by
+      js/ki-news-page.js from the DailyNews feed (js/ki-news.js).
+    -->
+    <div class="resources-main ki-page">
+      <div class="container ki-page-inner">
+        <p class="ki-lang-note" id="ki-lang-note" hidden></p>
+        <p class="ki-sr-only" id="ki-status" role="status" aria-live="polite"></p>
 
-        <div class="ki-rail-wrap" data-rail="days">
-          <button class="ki-rail-arrow ki-rail-prev" type="button" data-dir="-1" aria-label="Zurück">
-            <i class="fas fa-chevron-left" aria-hidden="true"></i>
-          </button>
-          <ul class="ki-day-rail" id="ki-day-list">
-            <!-- Populated by ki-news-page.js -->
-          </ul>
-          <button class="ki-rail-arrow ki-rail-next" type="button" data-dir="1" aria-label="Weiter">
-            <i class="fas fa-chevron-right" aria-hidden="true"></i>
-          </button>
-        </div>
-        <p class="resources-empty" id="ki-day-list-empty" hidden data-translate="kinews_empty">
-          Noch keine News verfügbar.
-        </p>
+        <!-- THE ISSUE OF THE SELECTED DAY -->
+        <article class="ki-issue" id="ki-issue" aria-busy="true">
+          <noscript>
+            <p class="ki-noscript">Für die KI-News wird JavaScript benötigt.</p>
+          </noscript>
+        </article>
 
-        <!-- SELECTED DAY -->
-        <section class="ki-news-content" id="ki-news-content" aria-live="polite">
-          <!-- Populated by ki-news-page.js -->
-        </section>
+        <!-- ARCHIVE: month calendar and topic filter -->
+        <section class="ki-archive" id="ki-archive" aria-labelledby="ki-archive-title" hidden></section>
       </div>
     </div>
     </main>
