@@ -129,6 +129,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  /* ▸ Looping CSS animations rest while their section is out of view.
+     Even off screen they kept the page rendering at 60 frames a second. */
+  if ("IntersectionObserver" in window) {
+    const restObserver = new IntersectionObserver(
+      (entries) => entries.forEach((entry) =>
+        entry.target.classList.toggle("is-offscreen", !entry.isIntersecting)),
+      { rootMargin: "10% 0px" }
+    );
+    document.querySelectorAll(".hero, .ki-news-band").forEach((el) => restObserver.observe(el));
+  }
+
   /* ▸ Animated counters for stats strip */
   const counters = document.querySelectorAll("[data-count-to]");
   const animateCount = (el) => {
@@ -240,6 +251,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let previousFrame = 0;
     let waveTime = 0;
     let previousWaveFrame = 0;
+    let previousAmbientFrame = 0;
+    let shownHubStage = -1;
+    let shownPhase = "";
+    let shownProgress = -1;
 
     const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
     const ease = (value) => {
@@ -248,6 +263,20 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const mix = (from, to, amount) => from + (to - from) * amount;
     const dataNumber = (el, name) => Number(el.dataset[name] || 0);
+    const cardPaths = cards.map((card) => Object.fromEntries(
+      ["fromX", "fromY", "fromRot", "midX", "midY", "midRot", "toX", "toY", "toRot", "depth"]
+        .map((name) => [name, dataNumber(card, name)])
+    ));
+    // Only touch the DOM when a value really changed: every write to the
+    // section restyles all of its children.
+    const written = new Map();
+    const setVar = (el, name, value) => {
+      let values = written.get(el);
+      if (!values) written.set(el, values = {});
+      if (values[name] === value) return;
+      values[name] = value;
+      el.style.setProperty(name, value);
+    };
     const ctaShowProgress = 0.82;
     const ctaHideProgress = 0.46;
 
@@ -323,8 +352,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Three continuous currents become a single, evenly spaced rhythm.
     // Normalized path lengths keep the reveal stable as the geometry changes.
+    waveFillPaths.forEach((path) => {
+      path.setAttribute("pathLength", "1");
+      path.style.setProperty("--wave-length", "1");
+    });
     const updateWaveDraw = (progress, timestamp) => {
-      if (!waveMeter?.clientWidth) return;
       if (!reduceMotion.matches && timestamp - previousWaveFrame < 32) return;
       previousWaveFrame = timestamp;
       const order = ease(progress);
@@ -339,19 +371,23 @@ document.addEventListener("DOMContentLoaded", () => {
         const geometry = `M${points.join(" L")}`;
         path.setAttribute("d", geometry);
         waveTrackPaths[index]?.setAttribute("d", geometry);
-        path.setAttribute("pathLength", "1");
-        path.style.setProperty("--wave-length", "1");
-        path.style.setProperty("--wave-offset", (1 - clamp(0.12 + progress * 0.96 - index * 0.025)).toFixed(4));
+        setVar(path, "--wave-offset", (1 - clamp(0.12 + progress * 0.96 - index * 0.025)).toFixed(4));
       });
     };
 
     const updateStory = (timestamp = performance.now()) => {
       if (!scene || !hub) return;
 
-      const total = Math.max(1, flowStory.offsetHeight - window.innerHeight);
+      // All layout reads come first. Mixed with the writes below they forced
+      // up to three extra layouts per frame.
+      const storyRect = flowStory.getBoundingClientRect();
+      const total = Math.max(1, storyRect.height - window.innerHeight);
+      const waveShown = Boolean(waveMeter?.clientWidth);
+      const sceneWidth = Math.max(1, scene.clientWidth);
+      const sceneHeight = Math.max(1, scene.clientHeight);
       const targetProgress = reduceMotion.matches
         ? 1
-        : clamp(-flowStory.getBoundingClientRect().top / total);
+        : clamp(-storyRect.top / total);
       const delta = Math.min(64, previousFrame ? timestamp - previousFrame : 16.67);
       previousFrame = timestamp;
       const damping = 1 - Math.exp(-delta / 105);
@@ -361,6 +397,21 @@ document.addEventListener("DOMContentLoaded", () => {
       if (Math.abs(renderedProgress - targetProgress) < 0.0001) renderedProgress = targetProgress;
       const rawProgress = renderedProgress;
       if (!reduceMotion.matches && flowStoryVisible) waveTime += delta / 1000;
+
+      const pointerDelta = Math.abs(scenePointerTargetX - scenePointerX) + Math.abs(scenePointerTargetY - scenePointerY);
+      const settled = storyLoopActive && rawProgress === targetProgress && rawProgress === shownProgress && pointerDelta < 0.01;
+      shownProgress = rawProgress;
+      if (settled) {
+        // Nothing but the slow idle drift is left: 30 frames a second are
+        // plenty, and without any drift the loop sleeps until the next input.
+        if (!waveShown && rawProgress > 0.8) {
+          startScenarioLoop();
+          stopStoryRender();
+          return;
+        }
+        if (timestamp - previousAmbientFrame < 30) return;
+      }
+      previousAmbientFrame = timestamp;
       const waveProgress = reduceMotion.matches ? 1 : clamp(rawProgress / 0.9);
       const flowReveal = ease((rawProgress - 0.47) / 0.22);
       const ctaReveal = ease((rawProgress - ctaShowProgress) / 0.08);
@@ -374,43 +425,41 @@ document.addEventListener("DOMContentLoaded", () => {
         if (storyCtaVisible) storyCtaHasShown = true;
       }
 
-      flowStory.dataset.flowPhase = flowPhase;
-      flowStory.style.setProperty("--story-progress", rawProgress.toFixed(4));
-      flowStory.style.setProperty("--story-pct", `${(rawProgress * 100).toFixed(2)}%`);
-      flowStory.style.setProperty("--flow-reveal", flowReveal.toFixed(4));
-      flowStory.style.setProperty("--story-cta-reveal", ctaReveal.toFixed(4));
+      if (flowPhase !== shownPhase) {
+        shownPhase = flowPhase;
+        flowStory.dataset.flowPhase = flowPhase;
+      }
+      setVar(flowStory, "--story-progress", rawProgress.toFixed(4));
+      setVar(flowStory, "--story-pct", `${(rawProgress * 100).toFixed(2)}%`);
+      setVar(flowStory, "--flow-reveal", flowReveal.toFixed(4));
+      setVar(flowStory, "--story-cta-reveal", ctaReveal.toFixed(4));
       // The two copy blocks share one box, so they hand over in sequence: the
       // chaos block is fully gone before the flow block starts to appear.
       // Overlapping the fades printed both headlines on top of each other.
-      flowStory.style.setProperty("--copy-out", (1 - ease((rawProgress - 0.42) / 0.08)).toFixed(4));
-      flowStory.style.setProperty("--copy-in", ease((rawProgress - 0.5) / 0.08).toFixed(4));
+      setVar(flowStory, "--copy-out", (1 - ease((rawProgress - 0.42) / 0.08)).toFixed(4));
+      setVar(flowStory, "--copy-in", ease((rawProgress - 0.5) / 0.08).toFixed(4));
       const ingestIn = ease((rawProgress - 0.2) / 0.18);
       const ingestOut = ease((rawProgress - 0.58) / 0.18);
-      flowStory.style.setProperty("--ingest-opacity", (ingestIn * (1 - ingestOut)).toFixed(3));
-      flowStory.style.setProperty("--ingest-scale", mix(0.72, 1.18, gather).toFixed(3));
+      setVar(flowStory, "--ingest-opacity", (ingestIn * (1 - ingestOut)).toFixed(3));
+      setVar(flowStory, "--ingest-scale", mix(0.72, 1.18, gather).toFixed(3));
       flowStory.classList.toggle("is-story-cta-ready", storyCtaVisible && ctaReveal > 0);
       flowStory.classList.toggle("is-story-cta-exiting", !storyCtaVisible && storyCtaHasShown);
-      updateWaveDraw(waveProgress, timestamp);
-
-      const sceneWidth = Math.max(1, scene.clientWidth);
-      const sceneHeight = Math.max(1, scene.clientHeight);
+      if (waveShown) updateWaveDraw(waveProgress, timestamp);
 
       cards.forEach((card, index) => {
         // Keep the scattered documents inside the portal at the start.
         // Their original coordinates still define the composition, while the
         // factor prevents the "chaos" chapter from opening on an empty stage.
-        const fromX = sceneWidth * dataNumber(card, "fromX") * 0.36 / 100;
-        const fromY = sceneHeight * dataNumber(card, "fromY") * 0.36 / 100 + 14;
+        const path = cardPaths[index];
+        const fromX = sceneWidth * path.fromX * 0.36 / 100;
+        const fromY = sceneHeight * path.fromY * 0.36 / 100 + 14;
         // The gathered pile keeps its shape but stays readable: without the
         // spread the six cards stacked almost on one point.
-        const midX = sceneWidth * dataNumber(card, "midX") * 1.35 / 100;
-        const midY = sceneHeight * dataNumber(card, "midY") * 1.35 / 100;
-        const toX = sceneWidth * dataNumber(card, "toX") / 100;
-        const toY = sceneHeight * dataNumber(card, "toY") / 100;
-        const fromRot = dataNumber(card, "fromRot");
-        const midRot = dataNumber(card, "midRot");
-        const toRot = dataNumber(card, "toRot");
-        const depth = dataNumber(card, "depth");
+        const midX = sceneWidth * path.midX * 1.35 / 100;
+        const midY = sceneHeight * path.midY * 1.35 / 100;
+        const toX = sceneWidth * path.toX / 100;
+        const toY = sceneHeight * path.toY / 100;
+        const { fromRot, midRot, toRot, depth } = path;
         const ripple = Math.sin(rawProgress * 20 + index * 1.7) * (1 - organize);
 
         const cardGather = ease((rawProgress - 0.1 - index * 0.012) / 0.36);
@@ -439,8 +488,8 @@ document.addEventListener("DOMContentLoaded", () => {
           `rotateZ(${rotation.toFixed(2)}deg)`,
           `scale(${scale.toFixed(3)})`
         ].join(" ");
-        card.style.setProperty("--card-opacity", opacity.toFixed(3));
-        card.style.setProperty("--card-transform", transform);
+        setVar(card, "--card-opacity", opacity.toFixed(3));
+        setVar(card, "--card-transform", transform);
       });
 
       const hubIn = ease((rawProgress - 0.6) / 0.18);
@@ -454,18 +503,21 @@ document.addEventListener("DOMContentLoaded", () => {
         `rotateX(${hubTilt.toFixed(2)}deg)`,
         `scale(${hubScale.toFixed(3)})`
       ].join(" ");
-      hub.style.setProperty("--hub-opacity", hubIn.toFixed(3));
-      hub.style.setProperty("--hub-transform", hubTransform);
+      setVar(hub, "--hub-opacity", hubIn.toFixed(3));
+      setVar(hub, "--hub-transform", hubTransform);
 
       const hubStage = rawProgress < 0.72 ? 0 : rawProgress < 0.86 ? 1 : 2;
-      hubPanels.forEach((panel, index) => {
-        panel.classList.remove("active");
-        panel.classList.toggle("is-current", index === hubStage);
-      });
+      if (hubStage !== shownHubStage) {
+        shownHubStage = hubStage;
+        hubPanels.forEach((panel, index) => {
+          panel.classList.remove("active");
+          panel.classList.toggle("is-current", index === hubStage);
+        });
+      }
 
       scenePointerX += (scenePointerTargetX - scenePointerX) * 0.075;
       scenePointerY += (scenePointerTargetY - scenePointerY) * 0.075;
-      scene.style.transform = `rotateX(${scenePointerY.toFixed(2)}deg) rotateY(${scenePointerX.toFixed(2)}deg)`;
+      setVar(scene, "transform", `rotateX(${scenePointerY.toFixed(2)}deg) rotateY(${scenePointerX.toFixed(2)}deg)`);
 
       if (flowStoryVisible && rawProgress > 0.72) startScenarioLoop();
       else stopScenarioLoop();
@@ -474,7 +526,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const runStoryLoop = (timestamp) => {
       if (!storyLoopActive) return;
       updateStory(timestamp);
-      storyRaf = window.requestAnimationFrame(runStoryLoop);
+      if (storyLoopActive) storyRaf = window.requestAnimationFrame(runStoryLoop);
     };
 
     const startStoryRender = () => {
@@ -493,6 +545,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const requestStoryUpdate = () => {
       if (!storyLoopActive) updateStory();
     };
+    const wakeStory = () => {
+      if (flowStoryVisible) startStoryRender();
+    };
+    window.addEventListener("scroll", wakeStory, { passive: true });
 
     if (scene) {
       scene.addEventListener("pointermove", (event) => {
@@ -502,10 +558,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const normalizedY = clamp((event.clientY - rect.top) / Math.max(1, rect.height), 0, 1) * 2 - 1;
         scenePointerTargetX = normalizedX * 1.5;
         scenePointerTargetY = normalizedY * -1;
+        wakeStory();
       });
       scene.addEventListener("pointerleave", () => {
         scenePointerTargetX = 0;
         scenePointerTargetY = 0;
+        wakeStory();
       });
     }
 
@@ -544,7 +602,6 @@ document.addEventListener("DOMContentLoaded", () => {
       writeScenario(scenarioKeys[scenarioIndex]);
     });
     writeScenario(scenarioKeys[scenarioIndex]);
-    updateStory();
 
     if (!("IntersectionObserver" in window)) {
       flowStory.classList.add("is-assembled");
@@ -555,15 +612,20 @@ document.addEventListener("DOMContentLoaded", () => {
           flowStoryVisible = entry.isIntersecting;
           if (flowStoryVisible) {
             flowStory.classList.add("is-assembled");
+            renderedProgress = null; // enter at the real scroll position
+            shownProgress = -1;
             startStoryRender();
           } else {
             stopStoryRender();
             stopScenarioLoop();
           }
         },
-        { threshold: 0.01, rootMargin: "15% 0px 15% 0px" }
+        { threshold: 0 }
       );
-      storyObserver.observe(flowStory);
+      // The scene, not the section: on phones the section already peeks into the hero.
+      storyObserver.observe(scene || flowStory);
+      // The first frame lays the page out once; measuring here did it twice.
+      window.requestAnimationFrame(() => requestStoryUpdate());
     }
   }
 
@@ -774,6 +836,14 @@ document.addEventListener("DOMContentLoaded", () => {
       return textarea.value;
     };
 
+    const scratch = document.createElement("template");
+    const squash = (html) => html.replace(/\s+/g, " ").trim();
+    // The page ships in German, so the first call has almost nothing to change.
+    const writeHtml = (element, html) => {
+      scratch.innerHTML = html;
+      if (squash(scratch.innerHTML) !== squash(element.innerHTML)) element.innerHTML = html;
+    };
+
     const setLanguage = (lang) => {
       langDeBtn.classList.toggle("active", lang === "de");
       langEnBtn.classList.toggle("active", lang === "en");
@@ -787,7 +857,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if (element.tagName === "META") {
             element.setAttribute("content", decodeTranslatedAttr(translations[lang][key]));
           } else {
-            element.innerHTML = translations[lang][key];
+            writeHtml(element, translations[lang][key]);
           }
         }
       });

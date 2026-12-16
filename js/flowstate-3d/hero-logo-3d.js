@@ -8,42 +8,22 @@ function nearestEquivalent(target, value) {
   return target + Math.round((value - target) / TAU) * TAU;
 }
 
-function studioEnvironment() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+// The studio light, already blurred for every roughness level (three's CubeUV
+// layout, rows bottom up). Baking it here saves about half a second of shader
+// compilation. Sources: a grey sky gradient with three white softboxes.
+const STUDIO = 'data:image/webp;base64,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';
 
-  const context = canvas.getContext('2d');
-  const sky = context.createLinearGradient(0, 0, 0, canvas.height);
-  sky.addColorStop(0, '#ffffff');
-  sky.addColorStop(0.45, '#dfe9f2');
-  sky.addColorStop(0.62, '#9fb0c0');
-  sky.addColorStop(1, '#4c5762');
-  context.fillStyle = sky;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  const softbox = (x, y, width, height, alpha) => {
-    const light = context.createRadialGradient(
-      x + width / 2,
-      y + height / 2,
-      0,
-      x + width / 2,
-      y + height / 2,
-      width / 2
-    );
-    light.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-    light.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    context.fillStyle = light;
-    context.fillRect(x, y, width, height);
-  };
-
-  softbox(40, 10, 220, 150, 1);
-  softbox(300, 40, 170, 120, 0.7);
-  softbox(150, 150, 260, 110, 0.35);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.mapping = THREE.EquirectangularReflectionMapping;
+async function studioEnvironment() {
+  const image = new Image();
+  image.src = STUDIO;
+  await image.decode();
+  const texture = new THREE.Texture(image);
+  texture.mapping = THREE.CubeUVReflectionMapping;
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.flipY = false;
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -71,7 +51,8 @@ export async function mountHeroLogo(container, { backgroundMode = false } = {}) 
   const gl = renderer.getContext();
   const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
   const gpuName = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : '';
-  const limitedDevice = /swiftshader|llvmpipe|software|microsoft basic/i.test(gpuName) ||
+  const softwareGpu = /swiftshader|llvmpipe|software|microsoft basic/i.test(gpuName);
+  const limitedDevice = softwareGpu ||
     (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
   let pixelRatio = Math.min(window.devicePixelRatio || 1,
@@ -85,7 +66,7 @@ export async function mountHeroLogo(container, { backgroundMode = false } = {}) 
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.appendChild(renderer.domElement);
 
-  const environment = studioEnvironment();
+  const environment = await studioEnvironment();
   scene.environment = environment;
   scene.environmentIntensity = 0.62;
 
@@ -205,7 +186,8 @@ export async function mountHeroLogo(container, { backgroundMode = false } = {}) 
   let qualityFrames = 0;
   let renderedAt = 0;
   let lastShadow = '';
-  let adaptiveStatic = false;
+  // Without a real GPU the logo drops in, can be dragged, and then holds still.
+  let adaptiveStatic = softwareGpu;
 
   function syncLandingRect() {
     if (!entryPrepared || entrySettled) return;
@@ -438,14 +420,14 @@ export async function mountHeroLogo(container, { backgroundMode = false } = {}) 
     if (!container.classList.contains('is-ready')) {
       container.classList.add('is-ready');
     }
-    if (loopRunning && adaptiveStatic && !dragging && now >= returnStartsAt + 1800) updateLoop();
+    if (loopRunning && adaptiveStatic && entrySettled && !dragging && now >= returnStartsAt + 1800) updateLoop();
   }
 
   function updateLoop() {
     if (disposed) return;
     const canRender = inView && !document.hidden && !contextLost;
     const shouldRun = canRender && (dragging || (!reducedMotion &&
-      (!adaptiveStatic || performance.now() < returnStartsAt + 1800)));
+      (!adaptiveStatic || !entrySettled || performance.now() < returnStartsAt + 1800)));
     if (shouldRun !== loopRunning) {
       loopRunning = shouldRun;
       previousFrame = performance.now();

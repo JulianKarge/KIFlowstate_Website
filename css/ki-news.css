@@ -1521,7 +1521,25 @@
   padding-block: clamp(4rem, 9vh, 6.5rem);
   background: linear-gradient(125deg, var(--primary) 0%, #356cf8 28%, #2651c7 60%, var(--primary-dark) 100%);
   background-size: 200% 200%;
-  animation: gradientFlow 14s ease-in-out infinite;
+}
+
+/* The drifting gradient is its own layer moved by transform. Animating
+   background-position repainted the whole band on every frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .ki-news-band::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto 0 0;
+    width: 200%;
+    background: linear-gradient(125deg, var(--primary) 0%, #356cf8 28%, #2651c7 60%, var(--primary-dark) 100%) 0 50% / 100% 200%;
+    animation: ki-band-drift 14s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes ki-band-drift {
+  50% { transform: translate3d(-50%, 0, 0); }
 }
 
 .ki-news-band .wave-divider {

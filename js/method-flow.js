@@ -22,6 +22,10 @@
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  /* Wide, faint strokes are by far the most expensive part of the water and
+     have no detail to lose, so they are drawn small and scaled up. */
+  const soft = document.createElement("canvas");
+  const softCtx = soft.getContext("2d");
   const stage = section.querySelector(".flowfield-stage");
   const steps = Array.from(section.querySelectorAll(".flowfield-step"));
   const lines = Array.from(section.querySelectorAll(".flowfield-line"));
@@ -190,6 +194,13 @@
   let running = false;
   let frameId = 0;
   let visible = false;
+  let canvasVisible = true;
+  let lastScroll = -1;
+  let lastDraw = 0;
+  let frameTime = 16;
+  let relaxed = false;
+  let softTop = 0;
+  let released = false;
   /* null, not -1: the compact layout asks for chapter -1 straight away and
      that first call still has to clear the markup's default active step. */
   let chapter = null;
@@ -211,12 +222,14 @@
 
   const resize = () => {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = Math.max(1, Math.round(rect.width));
     height = Math.max(1, Math.round(rect.height));
+    /* Full DPR on small canvases, at most 3.6 megapixels on large ones. */
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3.6e6 / (width * height))));
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lastScroll = -1;
     step = Math.max(3, Math.round(width / 300));
     count = Math.ceil((width + step) / step) + 1;
     samples = new Float32Array(count);
@@ -228,6 +241,13 @@
     const top = compactQuery.matches ? 0.02 : motionQuery.matches ? 0.76 : 0.67;
     bandTop = height * top;
     bandHeight = height * (0.98 - top);
+    /* Only the part of the canvas the braided water can reach. */
+    const softScale = compactQuery.matches ? 0.5 : 0.25;
+    softTop = Math.max(0, Math.floor(bandTop - bandHeight * 0.25 - 40));
+    soft.width = Math.ceil(width * softScale);
+    soft.height = Math.ceil((height - softTop) * softScale);
+    const scaleY = soft.height / (height - softTop);
+    softCtx.setTransform(soft.width / width, 0, 0, scaleY, 0, -softTop * scaleY);
   };
 
   /* Resolved geometry of one current at the current order factor. */
@@ -315,14 +335,15 @@
      Stroking an offset path also spreads the band along the surface normal,
      which is where a lit or shaded face actually sits. */
   const strokeOffset = (path, offset, color, lineWidth) => {
-    ctx.save();
-    ctx.translate(0, offset);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    ctx.lineJoin = "round";
-    ctx.stroke(path);
-    ctx.restore();
+    softCtx.save();
+    softCtx.translate(0, offset);
+    softCtx.strokeStyle = color;
+    softCtx.lineWidth = lineWidth;
+    softCtx.lineJoin = "round";
+    softCtx.stroke(path);
+    softCtx.restore();
   };
+  const stampSoft = () => ctx.drawImage(soft, 0, softTop, width, height - softTop);
 
   /* Specular: the run of light along a crest is not uniform, it only
      picks out the faces turned toward the light. Slope is quantised into
@@ -354,6 +375,7 @@
          instead of smearing evenly along the crest. */
       const t = (b + 0.5) / SHEEN_BANDS;
       const strength = t * t * t;
+      if (reach * strength < 0.03) continue; // too faint to see, not to pay for
       ctx.globalAlpha = reach * strength;
       ctx.lineWidth = baseWidth * (0.55 + strength * 0.75);
       ctx.stroke(path);
@@ -387,10 +409,13 @@
          accumulate into a soft falloff; a canvas shadow gives the same result
          but costs enough per frame to drop the section below 60fps. */
       const cast = Math.max(9, line.amp * 0.8);
+      const body = bodyPath();
+      softCtx.clearRect(0, 0, width, height);
       for (let pass = 0; pass < 4; pass += 1) {
         const spread = (pass + 1) / 4;
         strokeOffset(surface, -cast * spread * 0.5, band.cast, cast * spread);
       }
+      stampSoft();
 
       /* The mass of water. The gradient is anchored just above the highest
          crest so the tint does not drift with the band height. */
@@ -400,25 +425,22 @@
       gradient.addColorStop(0.7, band.deep);
       gradient.addColorStop(1, "rgba(51, 105, 242, 0)");
       ctx.fillStyle = gradient;
-      ctx.fill(bodyPath());
+      ctx.fill(body);
 
       /* A feathered reflection inside the surface replaces the hard offset
          stripes. Broad faint strokes taper into one fine illuminated crest. */
-      ctx.clip(bodyPath());
-      for (let pass = 0; pass < 7; pass += 1) {
-        ctx.globalAlpha = bodyIn * 0.045;
-        strokeOffset(surface, 0, band.sheen, (7 - pass) * 7);
-      }
+      ctx.clip(body);
+      softCtx.clearRect(0, 0, width, height);
+      softCtx.globalAlpha = 0.045;
+      for (let pass = 0; pass < 7; pass += 1) strokeOffset(surface, 0, band.sheen, (7 - pass) * 7);
+      softCtx.globalAlpha = 1;
+      stampSoft();
       ctx.restore();
     }
 
     if (!isTrio) {
-      /* Loose currents are still water, not wireframe: a faint sheet under
-         the line gives them a surface to catch light on. */
       ctx.save();
       ctx.globalAlpha = strokeAlpha;
-      ctx.fillStyle = palette.chaosVeil;
-      ctx.fill(bodyPath());
       ctx.strokeStyle = palette.chaos;
       ctx.lineWidth = line.weight;
       ctx.lineJoin = "round";
@@ -437,6 +459,23 @@
     ctx.restore();
 
     strokeSheen(band.sheen, line.weight * 0.65, strokeAlpha * mix(0.25, 0.8, order));
+  };
+
+  /* Loose currents are still water, not wireframe: a faint sheet under each
+     line gives them a surface to catch light on. All sheets in one stamp. */
+  const drawVeils = (paintOrder, time) => {
+    const alpha = 1 - ramp(order, 0.15, 0.8);
+    if (alpha <= 0.01) return;
+    softCtx.clearRect(0, 0, width, height);
+    softCtx.fillStyle = palette.chaosVeil;
+    softCtx.globalAlpha = alpha;
+    paintOrder.forEach(({ line }) => {
+      if (line.into >= 0) return;
+      sample(line, time);
+      softCtx.fill(bodyPath());
+    });
+    softCtx.globalAlpha = 1;
+    stampSoft();
   };
 
   /* Bright travelling front on the top trio line, so scrolling reads as
@@ -480,6 +519,7 @@
     const paintOrder = resolved
       .map((line, index) => ({ line, index }))
       .sort((a, b) => (a.line.into < 0 ? -1 : b.line.into < 0 ? 1 : a.line.into - b.line.into));
+    drawVeils(paintOrder, time);
     paintOrder.forEach(({ line }) => drawCurrent(line, time));
 
     const front = resolved.find((line) => line.into === 0);
@@ -509,6 +549,8 @@
   /* Below 900px the tokens and stations are laid out by CSS, so the engine
      hands their positioning back instead of pinning them to canvas pixels. */
   const releaseNodes = () => {
+    if (released) return;
+    released = true;
     [...tokens, ...stations].forEach((node) => {
       node.style.transform = "";
       node.style.opacity = "";
@@ -556,12 +598,13 @@
     /* Mobile progress follows the actual step positions below the sticky
        wave. Reading order stays natural, including when scrolling backwards. */
     if (compactQuery.matches) {
-      const first = steps[0].getBoundingClientRect();
-      const last = steps[steps.length - 1].getBoundingClientRect();
+      const rects = steps.map((item) => item.getBoundingClientRect());
+      const first = rects[0];
+      const last = rects[rects.length - 1];
       const readingLine = Math.max(64 + height + 90, window.innerHeight * 0.63);
       progress = clamp((readingLine - first.top - first.height * 0.3) / Math.max(1, last.top - first.top));
-      steps.forEach((item) => {
-        const rect = item.getBoundingClientRect();
+      steps.forEach((item, index) => {
+        const rect = rects[index];
         item.style.setProperty("--step-in", ramp(window.innerHeight - rect.top, 30, Math.min(260, window.innerHeight * 0.4)).toFixed(3));
       });
     } else {
@@ -582,6 +625,7 @@
       stations.forEach((station, index) => station.style.setProperty("--station-in", ramp(progress, index * 0.32, index * 0.32 + 0.25).toFixed(3)));
       return;
     }
+    released = false;
     placeTokens(front, time);
     placeStations(front, time);
   };
@@ -609,8 +653,21 @@
     elapsed += delta;
     pointerX += (pointerTargetX - pointerX) * 0.05;
     response += (responseTarget - response) * 0.05;
-    readProgress();
-    render(elapsed);
+    /* Progress only depends on the scroll position, so a resting page costs
+       no layout read and no restyle here. */
+    const scroll = window.scrollY;
+    if (scroll !== lastScroll) {
+      lastScroll = scroll;
+      readProgress();
+    }
+    /* The compact band drifts less than a pixel per frame: 30 a second do.
+       A desktop that cannot hold 60 steps down to the same pace. */
+    frameTime += (delta * 1000 - frameTime) * 0.04;
+    if (frameTime > 24) relaxed = true;
+    if (canvasVisible && (!(relaxed || compactQuery.matches) || now - lastDraw > 30)) {
+      lastDraw = now;
+      render(elapsed);
+    }
     frameId = requestAnimationFrame(tick);
   };
 
@@ -618,6 +675,7 @@
     const shouldRun = visible && !document.hidden && !motionQuery.matches;
     if (shouldRun && !running) {
       running = true;
+      lastScroll = -1;
       lastTime = performance.now();
       frameId = requestAnimationFrame(tick);
     } else if (!shouldRun) {
@@ -661,8 +719,9 @@
 
   syncTheme();
   section.classList.add("is-enhanced");
-  resize();
 
+  /* The first observer callback sizes and draws the canvas, right after the
+     page's own first layout instead of forcing an extra one. */
   new ResizeObserver(() => {
     resize();
     if (!running) drawStatic();
@@ -680,6 +739,9 @@
     },
     { threshold: 0 }
   ).observe(section);
+  new IntersectionObserver((entries) => {
+    canvasVisible = entries[entries.length - 1].isIntersecting;
+  }).observe(canvas);
 
   document.addEventListener("visibilitychange", updateLoop);
   motionQuery.addEventListener?.("change", () => {
@@ -690,5 +752,4 @@
     resize();
     if (!running) drawStatic();
   });
-  drawStatic();
 })();

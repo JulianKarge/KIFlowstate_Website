@@ -6,11 +6,14 @@ let disposed = false;
 
 async function loadLogo() {
   if (!stage || logoInstance || loading || disposed) return;
+  // Below the breakpoint the logo is a faint backdrop: the image and a CSS
+  // sway do that job without three.js and a second WebGL context.
+  if (!desktopLogo.matches) return;
   loading = true;
   let mountedMode;
 
   try {
-    const { mountHeroLogo } = await import('./flowstate-3d/hero-logo-3d.js?v=performance-20261013');
+    const { mountHeroLogo } = await import('./flowstate-3d/hero-logo-3d.js?v=20261216-4');
     if (disposed) return;
     mountedMode = !desktopLogo.matches;
     const instance = await mountHeroLogo(stage, {
@@ -40,7 +43,8 @@ function onBreakpointChange() {
 }
 
 if (stage) {
-  loadLogo();
+  // First paint goes before the 3D code; the fallback image holds the place.
+  requestAnimationFrame(() => setTimeout(loadLogo));
   desktopLogo.addEventListener('change', onBreakpointChange);
 
   const onPageHide = (event) => {

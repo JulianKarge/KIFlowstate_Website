@@ -76,9 +76,9 @@
     <link rel="stylesheet" href="css/vendor/fontawesome/css/all.min.css?v=6.5.2" />
 
     <!-- Local assets (CORRECTED PATHS) -->
-    <link rel="stylesheet" href="css/styles.css?v=20261214" />
+    <link rel="stylesheet" href="css/styles.css?v=20261216-3" />
     <link rel="stylesheet" href="css/youtube-promo.css?v=latest-video-20261017" />
-    <link rel="stylesheet" href="css/ki-news.css?v=20261214" />
+    <link rel="stylesheet" href="css/ki-news.css?v=20261216" />
     <script type="importmap">
       {
         "imports": {
@@ -87,13 +87,13 @@
       }
     </script>
     <script defer src="js/translations.js?v=20261214"></script>
-    <script defer src="js/script.js?v=document-flow-20260906"></script>
-    <script defer src="js/youtube-promo.js?v=20261114"></script>
-    <script defer src="js/hero-waves.js?v=performance-20261013"></script>
-    <script defer src="js/method-flow.js?v=flowfield-3"></script>
+    <script defer src="js/script.js?v=20261216"></script>
+    <script defer src="js/youtube-promo.js?v=20261216"></script>
+    <script type="module" src="js/flowstate-3d/ocean.js?v=20261216-5"></script>
+    <script defer src="js/method-flow.js?v=20261216"></script>
     <script defer src="js/ki-news.js?v=20261214"></script>
-    <script defer src="js/ki-news-home.js?v=20261214"></script>
-    <script type="module" src="js/hero-logo-loader.js?v=performance-20261013"></script>
+    <script defer src="js/ki-news-home.js?v=20261216"></script>
+    <script type="module" src="js/hero-logo-loader.js?v=20261216-4"></script>
   </head>
 
   <body>
@@ -151,9 +151,12 @@
     </header>
 
     <main id="main-content">
-    <!-- ▸▸ HERO: BRIGHT FLOW FIELD --------------------------------------- -->
-    <section class="hero" aria-labelledby="hero-title">
+    <!-- Wave presets: swell, calm, classic. Preview with ?wave=calm etc. -->
+    <section class="hero" data-wave="swell" aria-labelledby="hero-title">
       <canvas class="hero-ocean" aria-hidden="true"></canvas>
+      <svg class="hero-shore" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 15 C380 96 810 -52 1440 28 V60 H0Z" />
+      </svg>
       <div class="container hero-content">
         <div class="hero-copy">
           <p class="hero-eyebrow" data-translate="hero_eyebrow">KI-Automationsagentur</p>
@@ -760,7 +763,11 @@
     </main>
 
     <!-- ▸▸ FOOTER ---------------------------------------------------------- -->
-    <footer class="footer">
+    <footer class="footer footer-sea">
+      <canvas class="footer-ocean" aria-hidden="true"></canvas>
+      <svg class="footer-shore" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 78 C120 20 250 -2 380 34 C560 84 760 96 980 74 C1160 56 1310 58 1440 70 V120 H0Z" />
+      </svg>
       <div class="container footer-content">
         <p data-translate="footer_copyright">© <span id="year"></span> KIFlowstate. Alle Rechte vorbehalten.</p>
 

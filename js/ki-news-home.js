@@ -41,6 +41,14 @@
 
   K.bindMedia(mount);
 
+  // The ball repaints on every frame, so it rests while it is out of view
+  // (.is-offscreen in css/styles.css pauses its animations).
+  const rest = "IntersectionObserver" in window && new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      entry.target.classList.toggle("is-offscreen", !entry.isIntersecting);
+    });
+  });
+
   function skeleton() {
     mount.innerHTML =
       '<div class="ki-band-loading" role="status">' +
@@ -95,6 +103,11 @@
       '<div class="ki-band-foot"><a class="ki-band-cta" href="ki-news.html">' +
       esc(t("kinews_home_cta", "See all AI news")) +
       ' <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>';
+
+    if (rest) {
+      rest.disconnect();
+      rest.observe(mount.querySelector(".ki-band-voice"));
+    }
   }
 
   async function load() {

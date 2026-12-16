@@ -104,7 +104,8 @@
   function configure() {
     enabled = !reducedMotion.matches && roomForMotion.matches && typeof IntersectionObserver !== "undefined";
     section.classList.toggle("is-animated", enabled);
-    if (enabled) render();
+    // In the next frame: measuring here forced a second layout of the page at load.
+    if (enabled) frame = frame || requestAnimationFrame(render);
     else {
       cancelAnimationFrame(frame);
       frame = 0;
