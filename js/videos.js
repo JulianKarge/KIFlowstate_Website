@@ -56,8 +56,8 @@ const VIDEOS = [
       "en": "AI edits your videos: the series"
     },
     "description": {
-      "de": "Drei Teile, ein Ziel: KI-Agenten schneiden deine Videos. Teil 1 baut deinen eigenen Video-Studio-Agenten für Longform, Teil 2 macht Shorts mit API-Anbindung, Teil 3 erzeugt Cinematic-Clips über Video-APIs. Zu jedem Teil gibt es ein kostenloses Ressourcenpaket; der Code dafür steht im Video.",
-      "en": "Three parts, one goal: AI agents edit your videos. Part 1 builds your own video studio agent for longform, part 2 produces shorts with an API connection, part 3 creates cinematic clips through video APIs. Each part comes with a free resource pack; the unlock code is shown in the video."
+      "de": "Drei Teile, ein Ziel: KI-Agenten schneiden deine Videos. Teil 1 baut deinen eigenen Video-Studio-Agenten für Longform, Teil 2 baut deine automatisierte Shorts-Fabrik, Teil 3 erzeugt Cinematic-Clips über Video-APIs. Zu jedem Teil gibt es ein kostenloses Ressourcenpaket; der Code dafür steht im Video.",
+      "en": "Three parts, one goal: AI agents edit your videos. Part 1 builds your own video studio agent for longform, part 2 builds your automated shorts factory, part 3 creates cinematic clips through video APIs. Each part comes with a free resource pack; the unlock code is shown in the video."
     },
     "gate": {
       "id": "videostudio",
@@ -302,17 +302,189 @@ Skill studio-setup.`
         "id": "teil-2",
         "label": { "de": "Teil 2", "en": "Part 2" },
         "title": {
-          "de": "Shorts mit API-Anbindung (Shortform)",
-          "en": "Shorts with an API connection (shortform)"
+          "de": "So baust du deine automatisierte Shorts-Fabrik",
+          "en": "How to build your automated shorts factory"
         },
-        // TODO(release Teil 2): status "published", youtubeId, sections füllen und den Code-Hash in firestore.rules eintragen.
-        "status": "coming-soon",
+        // TODO(release Teil 2): youtubeId eintragen, sobald das Video hochgeladen ist. Code-Hash steht seit 2026-12-19 in firestore.rules.
+        "status": "published",
         "youtubeId": null,
+        // Thumbnail von Teil 2 (Thumbnails/Vid25.png, 1280x720).
+        "thumbnailUrl": "images/vid25-shorts-fabrik.jpg",
         "summary": {
-          "de": "Dein Agent schneidet Shorts im 9:16-Format: Hooks, Captions und ein Ablauf, der auch fremdes Videomaterial über eine API verarbeitet. Das Paket folgt mit dem Video.",
-          "en": "Your agent cuts shorts in 9:16: hooks, captions and a flow that also processes third-party footage through an API. The pack follows with the video."
+          "de": "Du legst Handy-Clips in einen Ordner, sagst per Sprachnachricht, was du willst, und dein Agent baut daraus ein fertiges 9:16-Short: Schnitt auf den Beat, Zeitraffer, Grafiken neben der Person, Zähler, Untertitel und ein Posting-Paket. Das Paket erweitert das Studio aus Teil 1 und holt es sich in einem leeren Ordner selbst.",
+          "en": "You drop phone clips into a folder, say what you want in a voice message, and your agent builds a finished 9:16 short: cuts on the beat, time-lapses, graphics next to the person, counters, captions and a posting package. The pack extends the studio from part 1 and fetches it by itself in an empty folder."
         },
-        "sections": []
+        "sections": [
+          {
+            "heading": { "de": "Shortform-Prompt", "en": "Shortform prompt" },
+            "type": "prompts",
+            "items": [
+              {
+                "title": {
+                  "de": "Shortform-Prompt: dein Studio um die Shorts-Maschine erweitern",
+                  "en": "Shortform prompt: add the shorts machine to your studio"
+                },
+                // Wörtlich aus SHORTFORM-PROMPT.md des Shorts-Pakets
+                // (github.com/JulianKarge/SFVideo-Studio-Agent_KIFlowstate). Bei Änderungen am Paket hier mitziehen.
+                "content": `Erweitere mein Video-Studio um eine Shorts-Maschine: Ich lege Clips in einen Ordner, sage per
+Sprachnachricht oder kurzem Text, was ich will, und du baust daraus ein fertiges Hochformat-Short
+mit Schnitt, Musik, Grafiken, Untertiteln und optional meiner Stimme.
+
+0. Studio finden: Liegt hier eine AGENTS.md mit brand/tokens.json, ist das mein Studio aus Teil 1.
+   Ist der Ordner leer, klone zuerst Teil 1 hierher:
+   git clone https://github.com/JulianKarge/LFVideo-Studio-Agent_KIFlowstate.git .
+   und fuehre aus dessen ONBOARDING-PROMPT.md nur die Skills studio-setup und brand-interview aus.
+   Ueberschreibe keine vorhandenen Dateien.
+
+1. Erweiterung holen und installieren:
+   git clone https://github.com/JulianKarge/SFVideo-Studio-Agent_KIFlowstate.git .shortform-pack
+   node .shortform-pack/install.mjs .            (zeigt nur, was passiert)
+   node .shortform-pack/install.mjs . --apply    (installiert, ueberschreibt nichts)
+   Danach node scripts/build-tokens.mjs. Lies AGENTS.md neu und die Skills unter
+   .claude/skills/shortform*/SKILL.md (fuer Codex .agents/skills/).
+
+2. Skill shortform-setup: node scripts/shorts/doctor.mjs, dann frag mich in einem Block nach
+   Sprache und Anrede, Standardformat (sport, tutorial, news oder ein eigenes), Outro-Text und
+   Stimme (meine eigenen Aufnahmen, eine ElevenLabs-Stimme oder keine). Schluessel trage ich selbst
+   in .env ein, nie im Chat. Erklaere vorher, was ElevenLabs und Pexels kosten oder nicht kosten.
+   Hilf mir, zwei, drei lizenzfreie Musiktracks mit Lizenzzeile in resources/music/catalog.json
+   einzutragen. Rendere die sechs Shorts-Vorlagen in meiner Marke und zeig sie als Kontaktbogen.
+
+3. Erstes Short mit dem Skill shortform: Leg projects/<datum>_<name>/ aus shorts/_template an und
+   sag mir, wohin ich Clips und meine Sprachnachricht (brief.m4a) legen soll. Dann: intake,
+   Kontaktboegen ansehen, clips.json und edl.json schreiben,
+   Musik waehlen und die Schnitte auf den Beat legen, check.mjs, und zeig mir den Plan
+   (edit/plan.md) bevor du schneidest. Nach meinem Ok: Stimme, Untertitel, bauen, mit verify.mjs
+   pruefen, jeden Bildstreifen ansehen, Posting-Paket schreiben.
+
+4. Speichere nur Regeln, die ich ausdruecklich fuer immer will, in brand/preferences.md.
+   Korrekturen an einem Short bleiben in dessen PROJECT.md.
+
+Frag nur nach Dingen, die das Ergebnis wesentlich veraendern. Behaupte keine Installation,
+Verbindung oder Pruefung, die du nicht ausgefuehrt hast. Nutze nur Musik mit Lizenzeintrag und
+fremdes Videomaterial nur ueber Pexels. Beginne jetzt mit Schritt 0.`
+              }
+            ]
+          },
+          {
+            "heading": {
+              "de": "Das kommt in dein Studio",
+              "en": "What gets added to your studio"
+            },
+            "type": "text",
+            "items": [
+              {
+                // Ordnerbaum aus README.md (Abschnitt "Was installiert wird") des Shorts-Pakets.
+                "html": {
+                  "de": `<p>Die Erweiterung überschreibt nichts in deinem Studio. Sie legt drei Skills, die Werkzeuge für Shorts, drei Formate und sechs Vorlagen in deiner Marke dazu. Jedes neue Short startet als Kopie von <code>shorts/_template</code>.</p>
+<pre class="resource-tree">dein-studio/
+  .claude/skills/ und .agents/skills/
+    shortform/            vom Ordner zum fertigen Short
+    shortform-setup/      einmalig einrichten: Stimme, Musik, Format, Vorlagen
+    shortform-sources/    fremdes Material (Pexels), Musik und Rechte
+  scripts/shorts/
+    doctor.mjs            kann das Studio Shorts bauen?
+    intake.mjs            Clips messen, Sprachnachricht transkribieren
+    sheets.mjs            Kontaktbögen: der Agent sieht dein Material wirklich an
+    check.mjs             Schnittliste prüfen, Plan in Klartext
+    music.mjs             Tempo erkennen, Schnitte auf den Beat
+    voice.mjs             ElevenLabs-Stimme oder eigene Aufnahme
+    captions.mjs          Untertitel im Sprechrhythmus
+    build.mjs             schneiden, mischen, rendern
+    verify.mjs            Selbstprüfung mit Bildstreifen um jeden Schnitt
+    broll.mjs             Pexels-Videos lizenzsauber laden
+    package.mjs           Titel, Beschreibung, Hashtags, Lizenzen
+  shorts/
+    config.example.json   Sprache, Format, Stimme, Outro
+    formats/              sport, tutorial, news
+    _template/            neues Short-Projekt
+  library/short-*/        Hook, Karte, Zähler, Punkte, Untertitel, Outro
+  resources/music/catalog.json   Musik nur mit Lizenzeintrag</pre>
+<p>Der Agent ist das Gehirn, die Skripte sind Werkzeuge: Er sieht sich jeden Clip an, plant den Schnitt und zeigt dir den Plan in Klartext, bevor er baut. Gerendert wird lokal und kostenlos. Kosten entstehen nur, wenn du ElevenLabs einschaltest. API-Schlüssel gehören nur in die lokale .env, nie in den Chat.</p>`,
+                  "en": `<p>The add-on overwrites nothing in your studio. It adds three skills, the tools for shorts, three formats and six templates in your brand. Every new short starts as a copy of <code>shorts/_template</code>.</p>
+<pre class="resource-tree">your-studio/
+  .claude/skills/ and .agents/skills/
+    shortform/            from folder to finished short
+    shortform-setup/      one-time setup: voice, music, format, templates
+    shortform-sources/    third-party footage (Pexels), music and rights
+  scripts/shorts/
+    doctor.mjs            can the studio build shorts?
+    intake.mjs            measure clips, transcribe the voice message
+    sheets.mjs            contact sheets: the agent really looks at your footage
+    check.mjs             check the cut list, plan in plain language
+    music.mjs             detect tempo, put cuts on the beat
+    voice.mjs             ElevenLabs voice or your own recording
+    captions.mjs          captions in speech rhythm
+    build.mjs             cut, mix, render
+    verify.mjs            self-check with frame strips around every cut
+    broll.mjs             load Pexels videos with clean licensing
+    package.mjs           title, description, hashtags, licenses
+  shorts/
+    config.example.json   language, format, voice, outro
+    formats/              sport, tutorial, news
+    _template/            new short project
+  library/short-*/        hook, label, counter, points, captions, outro
+  resources/music/catalog.json   music only with a license entry</pre>
+<p>The agent is the brain, the scripts are tools: it looks at every clip, plans the cut and shows you the plan in plain language before it builds. Rendering is local and free. Costs only arise if you switch on ElevenLabs. API keys belong in the local .env only, never in the chat.</p>`
+                }
+              }
+            ]
+          },
+          {
+            "heading": { "de": "Werkzeuge", "en": "Tools" },
+            "type": "links",
+            "items": [
+              {
+                "label": { "de": "Mixkit: freie Musik", "en": "Mixkit: free music" },
+                "url": "https://mixkit.co/free-stock-music/",
+                "description": {
+                  "de": "Musik mit freier Lizenz für YouTube, Instagram und TikTok, ohne Namensnennung. Jeder Track bekommt eine Lizenzzeile in deinem Katalog.",
+                  "en": "Music with a free license for YouTube, Instagram and TikTok, no attribution needed. Every track gets a license line in your catalog."
+                }
+              },
+              {
+                "label": "ElevenLabs",
+                "url": "https://elevenlabs.io/",
+                "description": {
+                  "de": "Optional: deine Stimme für Erklär-Shorts und die Transkription deiner Sprachnachricht. Kostenpflichtig; der Schlüssel gehört in die lokale .env.",
+                  "en": "Optional: your voice for explainer shorts and transcription of your voice message. Paid; the key belongs in the local .env."
+                }
+              },
+              {
+                "label": { "de": "Pexels: freies Videomaterial", "en": "Pexels: free stock footage" },
+                "url": "https://www.pexels.com/api/",
+                "description": {
+                  "de": "Optional: kostenloser API-Schlüssel für fremdes Videomaterial, zum Beispiel im Format news.",
+                  "en": "Optional: free API key for third-party footage, for example in the news format."
+                }
+              },
+              {
+                "label": "Hyperframes auf GitHub",
+                "url": "https://github.com/heygen-com/hyperframes",
+                "description": {
+                  "de": "Der Renderer aus Teil 1, mit dem dein Agent die Grafiken und das fertige Short baut.",
+                  "en": "The renderer from part 1 your agent uses to build the graphics and the finished short."
+                }
+              }
+            ]
+          },
+          {
+            "heading": { "de": "Shorts-Paket herunterladen", "en": "Download the shorts pack" },
+            "type": "links",
+            "icon": "fa-box-open",
+            "items": [
+              {
+                "label": { "de": "Shorts-Paket auf GitHub", "en": "Shorts pack on GitHub" },
+                // Öffentliches Shorts-Paket (MIT), veröffentlicht 2026-11-28.
+                "url": "https://github.com/JulianKarge/SFVideo-Studio-Agent_KIFlowstate",
+                "description": {
+                  "de": "Drei Skills für Claude Code und Codex, die Werkzeuge für Shorts, drei Formate und sechs Vorlagen. Kostenlos unter MIT-Lizenz. Braucht das Studio aus Teil 1, Node.js 22 und FFmpeg.",
+                  "en": "Three skills for Claude Code and Codex, the tools for shorts, three formats and six templates. Free under the MIT license. Needs the studio from part 1, Node.js 22 and FFmpeg."
+                }
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "teil-3",
