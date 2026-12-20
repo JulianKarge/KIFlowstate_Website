@@ -305,9 +305,9 @@ Skill studio-setup.`
           "de": "So baust du deine automatisierte Shorts-Fabrik",
           "en": "How to build your automated shorts factory"
         },
-        // TODO(release Teil 2): youtubeId eintragen, sobald das Video hochgeladen ist. Code-Hash steht seit 2026-12-19 in firestore.rules.
+        // Video hochgeladen 2026-12-20 (youtu.be/hd8xTASP1Yk). Code-Hash steht seit 2026-12-19 in firestore.rules.
         "status": "published",
-        "youtubeId": null,
+        "youtubeId": "hd8xTASP1Yk",
         // Thumbnail von Teil 2 (Thumbnails/Vid25.png, 1280x720).
         "thumbnailUrl": "images/vid25-shorts-fabrik.jpg",
         "summary": {
